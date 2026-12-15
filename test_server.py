@@ -56,33 +56,33 @@ PATHS = {
         "POST",
         "places",
         "/v1/places:searchNearby",
-        dict(center=POINT, types=["cafe"]),
+        {"center": POINT, "types": ["cafe"]},
     ),
     "filtered_places": (
         "POST",
         "places",
         "/v1/places:searchText",
-        dict(query="bakery", open_now=True),
+        {"query": "bakery", "open_now": True},
     ),
     "autocomplete_places": (
         "POST",
         "places",
         "/v1/places:autocomplete",
-        dict(prefix="Paris"),
+        {"prefix": "Paris"},
     ),
     "geocode_address": (
         "GET",
         "geocode",
         "/v4/geocode/address",
-        dict(address="Rue #1 & #2"),
+        {"address": "Rue #1 & #2"},
     ),
     "reverse_geocode": ("GET", "geocode", "/v4/geocode/location", LOC),
-    "geocode_place": ("GET", "geocode", "/v4/geocode/places/" + ID, dict(place_id=ID)),
+    "geocode_place": ("GET", "geocode", "/v4/geocode/places/" + ID, {"place_id": ID}),
     "route_matrix": (
         "POST",
         "routes",
         "/distanceMatrix/v2:computeRouteMatrix",
-        dict(origins=[POINT], destinations=[VENUE]),
+        {"origins": [POINT], "destinations": [VENUE]},
     ),
     "route_steps": ("POST", "routes", "/directions/v2:computeRoutes", ENDS),
     "optimize_stops": (
@@ -101,8 +101,8 @@ PATHS = {
     "air_quality_history": ("POST", "airquality", "/v1/history:lookup", LOC),
     "air_quality_forecast": ("POST", "airquality", "/v1/forecast:lookup", LOC),
     "pollen_forecast": ("GET", "pollen", "/v1/forecast:lookup", LOC),
-    "nearest_roads": ("GET", "roads", "/v1/nearestRoads", dict(points=[POINT])),
-    "snap_to_roads": ("GET", "roads", "/v1/snapToRoads", dict(path=[POINT, POINT])),
+    "nearest_roads": ("GET", "roads", "/v1/nearestRoads", {"points": [POINT]}),
+    "snap_to_roads": ("GET", "roads", "/v1/snapToRoads", {"path": [POINT, POINT]}),
 }
 
 
@@ -183,10 +183,10 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             bodies["search_along_route"]["routeEndpoints"],
-            dict(origin={"latLng": POINT}, destination={"placeId": ID}),
+            {"origin": {"latLng": POINT}, "destination": {"placeId": ID}},
         )
         self.assertEqual(
-            bodies["lookup_weather"]["date"], dict(year=2027, month=1, day=2)
+            bodies["lookup_weather"]["date"], {"year": 2027, "month": 1, "day": 2}
         )
         self.assertEqual(bodies["lookup_weather"]["hour"], 0)
         self.assertEqual(
@@ -217,22 +217,22 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
         os.environ.pop("GOOGLE_PLACES_API_KEY")
         for name, args in [
             ("search_along_route", dict(query="coffee", **ENDS)),
-            ("search_text", dict(query="a", extended_details=True)),
-            ("place_details", dict(place_id=ID)),
-            ("resolve_names", dict(names=[])),
-            ("resolve_names", dict(names=["a"] * 21)),
-            ("resolve_maps_urls", dict(urls=[LINK] * 21)),
-            ("search_text", dict(query="  ")),
-            ("search_text", dict(query="Paris", limit=6)),
+            ("search_text", {"query": "a", "extended_details": True}),
+            ("place_details", {"place_id": ID}),
+            ("resolve_names", {"names": []}),
+            ("resolve_names", {"names": ["a"] * 21}),
+            ("resolve_maps_urls", {"urls": [LINK] * 21}),
+            ("search_text", {"query": "  "}),
+            ("search_text", {"query": "Paris", "limit": 6}),
             ("compute_routes", dict(mode="TRANSIT", stops=["X"], **ENDS)),
             ("lookup_weather", dict(hour=4, **LOC)),
-            ("route_matrix", dict(origins=["x"] * 6, destinations=["y"])),
+            ("route_matrix", {"origins": ["x"] * 6, "destinations": ["y"]}),
             ("daily_forecast", dict(days=11, **LOC)),
-            ("reverse_geocode", dict(location=dict(latitude=91, longitude=0))),
-            ("geocode_place", dict(place_id="../address")),
-            ("resolve_names", dict(names=[" "])),
+            ("reverse_geocode", {"location": {"latitude": 91, "longitude": 0}}),
+            ("geocode_place", {"place_id": "../address"}),
+            ("resolve_names", {"names": [" "]}),
             *[
-                ("resolve_maps_urls", dict(urls=[url]))
+                ("resolve_maps_urls", {"urls": [url]})
                 for url in [
                     "http://maps.google.com/",
                     "https://maps.google.com@other.com/",
@@ -253,7 +253,7 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
             self.code = code
             self.answer = {"raw": "fake_MAPS " + VENUE}
             result = await self.client.call_tool(
-                "search_text", dict(query=VENUE), raise_on_error=False
+                "search_text", {"query": VENUE}, raise_on_error=False
             )
             self.assertTrue(result.is_error)
             self.assertNotIn("fake_MAPS", str(result.content))
@@ -263,6 +263,44 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
     async def test_response_limit(self):
         self.answer = {"data": "x" * server.LIMIT}
         result = await self.client.call_tool(
-            "search_text", dict(query=VENUE), raise_on_error=False
+            "search_text", {"query": VENUE}, raise_on_error=False
         )
         self.assertTrue(result.is_error)
+
+    async def test_opt_in_demo_is_scoped(self):
+        os.environ["GOOGLE_MAPS_DEMO_MODE"] = "1"
+        for name, (_, host, path, args) in PATHS.items():
+            with self.subTest(name=name):
+                self.calls.clear()
+                result = await self.client.call_tool(name, args, raise_on_error=False)
+                if host in {"roads", "airquality", "pollen"} or "Matrix" in path:
+                    self.assertTrue(result.is_error)
+                    self.assertIn("outside Maps Demo Key coverage", str(result.content))
+                    self.assertFalse(self.calls)
+                else:
+                    self.assertFalse(result.is_error)
+                    self.assertEqual(
+                        self.calls[0].headers["X-Goog-Api-Key"], "fake_MAPS"
+                    )
+                    self.assertNotRegex(
+                        self.calls[0].headers["X-Goog-FieldMask"], "photos|reviews"
+                    )
+        os.environ.pop("GOOGLE_MAPS_API_KEY")
+        self.calls.clear()
+        result = await self.client.call_tool(
+            "place_details", {"place_id": ID}, raise_on_error=False
+        )
+        self.assertTrue(result.is_error)
+        self.assertFalse(self.calls)
+
+    async def test_resolution_region_and_partial_success(self):
+        self.answer = {
+            "results": [{"confidence": "HIGH"}, {}],
+            "failedRequests": {"1": {"code": 5}},
+            "saveToMapsUrl": SAVE,
+        }
+        result = await self.client.call_tool(
+            "resolve_names", {"names": ["Public venue", "Unknown"], "region": "LA"}
+        )
+        self.assertEqual(result.structured_content, self.answer)
+        self.assertEqual(json.loads(self.calls[0].content)["regionCode"], "LA")

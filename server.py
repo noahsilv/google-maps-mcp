@@ -99,7 +99,15 @@ LIMIT = 512 * 1024
 async def request(api, path, mask, *, body=None, params=None, pro=False):
     if pro:
         require(os.getenv("ALLOW_MAPS_PRO") == "1", "Maps Experience Pro is disabled.")
-    key = os.getenv(f"GOOGLE_{api}_API_KEY", "").strip()
+    # Opt in only for a verified Maps Demo Key. Never fall through to paid keys.
+    if os.getenv("GOOGLE_MAPS_DEMO_MODE") == "1":
+        supported = api in {"MAPS", "PLACES", "GEOCODING", "WEATHER"} or (
+            api == "ROUTES" and path == "directions/v2:computeRoutes"
+        )
+        require(supported, "This service is outside Maps Demo Key coverage.")
+        key = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+    else:
+        key = os.getenv(f"GOOGLE_{api}_API_KEY", "").strip()
     require(bool(key), f"{api} is not configured on this server.")
     headers = {
         "X-Goog-Api-Key": key,
@@ -146,7 +154,7 @@ async def request(api, path, mask, *, body=None, params=None, pro=False):
         return data
     except ToolError:
         raise
-    except Exception:
+    except (httpx.HTTPError, ValueError, TimeoutError, OSError, RecursionError):
         raise ToolError("Google service unavailable or invalid response.") from None
 
 
@@ -319,7 +327,7 @@ async def resolve_maps_urls(
         require(
             (
                 u.netloc in {"www.google.com", "google.com"}
-                and u.path.startswith(("/maps/place/", "/maps/search/", "/maps/"))
+                and u.path.startswith(("/maps/place/", "/maps/search/"))
                 or u.netloc == "maps.app.goo.gl"
                 and re.fullmatch("/[a-zA-Z0-9_-]+/?", u.path)
                 or u.netloc == "maps.google.com"
@@ -468,7 +476,7 @@ SmallBatch = Annotated[list[Stop], Field(min_length=1, max_length=5)]
 async def route_matrix(
     origins: SmallBatch, destinations: SmallBatch, mode: Mode = "DRIVE"
 ) -> dict:
-    """Compare duration and distance for at most 5 by 5 routes. Charged per pair. Match by zero-based indices and check each status."""
+    """Compare duration and distance for at most 5 by 5 routes. Unavailable with a Maps Demo Key. Charged per pair. Match by zero-based indices and check each status."""
 
     def batch(stops):
         return [{"waypoint": waypoint(s, routes=True)} for s in stops]

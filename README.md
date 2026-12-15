@@ -1,12 +1,12 @@
 # Google Maps Travel
 
-Private, read-only FastMCP server for Noah's trips outside China. This is a client routing preference. The server does not geofence free-text destinations. Keep Amap separate.
+Read-only FastMCP server for privately hosted travel tools outside China. This is a client routing preference. The server does not geofence free-text destinations.
 
 ## Deployment
 
-Use only a personal FastMCP Gateway organization restricted to Noah, with authentication required and access limited to the owner. Select this private repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
+Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 28 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and no keys are inherited across services. Set quotas before use. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 28 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -20,6 +20,12 @@ All 28 tools are discoverable without secrets. A missing service key prevents th
 | [Roads](https://developers.google.com/maps/documentation/roads/snap) · `GOOGLE_ROADS_API_KEY` | nearest_roads, snap_to_roads | Up to 10 independent points or 20 ordered GPS samples. |
 
 Assume a billing-enabled Google project and the corresponding enabled APIs are required for normal use. Check [pricing](https://developers.google.com/maps/billing-and-pricing/pricing) before activation. The optional families have their own costs independent of the Maps Experience switch. Keep `ALLOW_MAPS_PRO` unset unless explicitly approved. Setting it to `1` allows along-route searches, extended details, live routing, pollen and dated air quality through Maps Experience. This gate conservatively covers all dated air quality. Text searches default to three results and stop at five, and routes allow up to ten intermediate stops.
+
+## Demo key testing
+
+For private prototyping only, the [Google Maps Demo Key](https://developers.google.com/maps/demo-key) currently allows 100 requests per supported API per day. If and only if the key in `GOOGLE_MAPS_API_KEY` is a verified demo key, set `GOOGLE_MAPS_DEMO_MODE=1` to use it for Maps Experience, Places (New), Geocoding v4, Routes Compute Routes, and Weather. This is a manual switch, not key detection. The separate Pro switch still applies. Remove demo mode before replacing a demo key with a standard key. Never enable billing just to test.
+
+Demo mode blocks Compute Route Matrix, Roads, standalone Air Quality and standalone Pollen locally, even when paid keys are present. Places user photos and reviews are not available on demo and are not requested by this server. These exclusions are expected limits, not evidence of a broken key. Supported families do not guarantee that every option will work in every region. Keep preview secrets empty. On FastMCP Gateway disable both MCP request and response logging under Settings → General → Data Controls before any live queries.
 
 ## Handling results
 
