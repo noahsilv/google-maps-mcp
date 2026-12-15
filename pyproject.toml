@@ -1,0 +1,15 @@
+[project]
+name = "google-maps-mcp"
+version = "0.1.0"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["server"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
