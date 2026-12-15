@@ -2,6 +2,8 @@
 
 Read-only FastMCP server for privately hosted travel tools outside China. This is a client routing preference. The server does not geofence free-text destinations.
 
+The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex plan routes and prepare batches of pins. With your authorization, Codex can save them through a signed-in browser.
+
 ## Deployment
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
