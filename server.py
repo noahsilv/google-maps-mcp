@@ -8,6 +8,8 @@ import math
 import os
 import re
 from datetime import UTC, date, datetime, timedelta
+from ipaddress import ip_address
+from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
@@ -15,6 +17,7 @@ import httpx
 from fastmcp import Client, FastMCP
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import ToolError
+from fastmcp.server.providers.skills import SkillProvider
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 # Standalone process. Even HTTP/validation error messages can contain coordinates.
@@ -28,9 +31,12 @@ mcp = FastMCP(
         "third-party credits and source previews immediately after supported claims, "
         "linking each cited googleMapsLinks.placeUrl and retaining route and weather attribution. "
         "Use saveToMapsUrl exactly as returned. Explain failed items. Only the user can save in Maps. "
-        "Never request credentials. Calls may incur charges. Do not retry or fan out automatically."
+        "Never request credentials. Calls may incur charges. Do not retry or fan out automatically. Only baidu_mark creates a share link and requires user confirmation. For targeted dining questions use meituan_restaurants, meituan_restaurant_details or meituan_compare_restaurants."
     ),
 )
+
+_skill_dir = Path(__file__).resolve().parent / "skills" / "meituan-travel"
+mcp.add_provider(SkillProvider(_skill_dir))
 
 Text = Annotated[
     str,
@@ -712,11 +718,13 @@ async def snap_to_roads(
     )
 
 
-async def _china_request(provider, url, secrets, *, body=None):
+async def _china_request(provider, url, secrets, *, body=None, form=None):
     """Use fixed provider URLs. Never propagate HTTP errors containing a signed URL."""
     headers = {"Accept-Encoding": "identity"}
     if body is not None:
         headers["Authorization"] = secrets[0]
+    if form is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
     timeout = 120 if body is not None else 15
     try:
         async with (
@@ -725,7 +733,11 @@ async def _china_request(provider, url, secrets, *, body=None):
                 timeout=timeout, follow_redirects=False, trust_env=False
             ) as client,
             client.stream(
-                "POST" if body is not None else "GET", url, headers=headers, json=body
+                "POST" if body is not None or form is not None else "GET",
+                url,
+                headers=headers,
+                json=body,
+                content=form,
             ) as response,
         ):
             require(
@@ -742,9 +754,9 @@ async def _china_request(provider, url, secrets, *, body=None):
         # except the validated status before normal response validation.
         if provider == "Amap" and isinstance(data, dict):
             if str(data.get("errcode", "0")) != "0":
-                return {"errcode": _amap_code(data["errcode"])}
+                return {"errcode": _provider_code(data["errcode"])}
             if str(data.get("status", "1")) == "0":
-                return {"status": "0", "infocode": _amap_code(data.get("infocode"))}
+                return {"status": "0", "infocode": _provider_code(data.get("infocode"))}
         encoded = json.dumps(data, ensure_ascii=False)
         require(
             isinstance(data, dict) and not any(s in encoded for s in secrets),
@@ -757,28 +769,279 @@ async def _china_request(provider, url, secrets, *, body=None):
         raise ToolError(f"{provider} unavailable or invalid response.") from None
 
 
-async def _baidu(path, **params):
+def _baidu_keys():
     ak = os.getenv("BAIDU_MAPS_AK", "").strip()
     sk = os.getenv("BAIDU_MAPS_SK", "").strip()
     require(bool(ak and sk), "Baidu Maps is not configured.")
+    return ak, sk
+
+
+def _baidu_sn(target, sk):
+    return hashlib.md5(
+        quote_plus(target + sk).encode(), usedforsecurity=False
+    ).hexdigest()
+
+
+def _baidu_check(data):
+    status = data.get("status")
+    if str(status) != "0":
+        code = _provider_code(status)
+        raise ToolError(f"Baidu Maps rejected the query (status {code}).")
+
+
+async def _baidu(path, **params):
+    if path.startswith("/directionlite/"):
+        params["timestamp"] = int(datetime.now(UTC).timestamp())
+    ak, sk = _baidu_keys()
     # Baidu signs the encoded path and query in wire order, followed by the SK.
     query = urlencode({**params, "output": "json", "ak": ak}, quote_via=quote)
     target = path + "?" + query
-    sn = hashlib.md5(
-        quote_plus(target + sk).encode(), usedforsecurity=False
-    ).hexdigest()
+    sn = _baidu_sn(target, sk)
     data = await _china_request(
         "Baidu Maps", "https://api.map.baidu.com" + target + "&sn=" + sn, (ak, sk)
     )
-    status = data.get("status")
-    if str(status) != "0":
-        code = str(status) if type(status) is int else "unknown"
-        raise ToolError(f"Baidu Maps rejected the query (status {code}).")
+    _baidu_check(data)
+    coordinates = {3: "BD-09 Mercator", 5: "GCJ-02", 6: "GCJ-02"}.get(
+        params.get("model"), "BD-09"
+    )
     return {
         "source": "Baidu Maps",
-        "coordinates": "BD-09",
-        **{k: data[k] for k in ("total", "result", "results") if k in data},
+        "coordinates": coordinates,
+        **{
+            k: v
+            for k, v in data.items()
+            if k
+            not in ("status", "message", "msg", "source", "coordinates", "ak", "sn")
+        },
     }
+
+
+BaiduPoints = Annotated[list[Point], Field(min_length=1, max_length=10)]
+
+
+def _latlng(p: Point):
+    return f"{p.latitude},{p.longitude}"
+
+
+@tool
+async def baidu_reverse_geocode(location: Point) -> dict:
+    """Return address and nearby places for a Baidu BD-09 point."""
+    return await _baidu(
+        "/reverse_geocoding/v3/",
+        location=_latlng(location),
+        coordtype="bd09ll",
+        extensions_poi=1,
+    )
+
+
+@tool
+async def baidu_directions_matrix(
+    origins: BaiduPoints,
+    destinations: BaiduPoints,
+    mode: Literal["driving", "walking", "riding"] = "driving",
+) -> dict:
+    """Build a matrix with one signed directions query per pair, max 6. Distances in meters, durations in seconds. Use only for explicitly requested pair comparisons."""
+    require(len(origins) * len(destinations) <= 6, "Limit to six route pairs.")
+    pairs = []
+    for i, start in enumerate(origins):
+        for j, end in enumerate(destinations):
+            item = await _baidu(
+                f"/directionlite/v1/{mode}",
+                origin=_latlng(start),
+                destination=_latlng(end),
+            )
+            routes = (item.get("result") or {}).get("routes") or []
+            pairs.append(
+                {
+                    "origin_index": i,
+                    "destination_index": j,
+                    "route": {k: routes[0].get(k) for k in ("distance", "duration")}
+                    if routes
+                    else None,
+                }
+            )
+    return {"source": "Baidu Maps Direction Lite", "mode": mode, "pairs": pairs}
+
+
+@tool
+async def baidu_directions(
+    origin: Point,
+    destination: Point,
+    mode: Literal["walking", "driving", "riding", "transit"] = "walking",
+) -> dict:
+    """Route between Baidu BD-09 points. Use baidu_geocode for named endpoints."""
+    return await _baidu(
+        f"/directionlite/v1/{mode}",
+        origin=_latlng(origin),
+        destination=_latlng(destination),
+    )
+
+
+@tool
+async def baidu_weather(
+    district_id: Annotated[str, Field(pattern=r"^[0-9]{6}$")] | None = None,
+    location: Point | None = None,
+) -> dict:
+    """Current conditions and forecast by one Chinese district code or BD-09 point."""
+    require(
+        bool(district_id) != bool(location), "Supply either district_id or location."
+    )
+    params = (
+        {"location": f"{location.longitude},{location.latitude}"}
+        if location
+        else {"district_id": district_id}
+    )
+    return await _baidu("/weather/v1/", data_type="all", **params)
+
+
+@tool
+async def baidu_ip_location(ip: Text) -> dict:
+    """Approximate city for a caller-supplied public IP, never the server address."""
+    try:
+        address = ip_address(ip)
+    except ValueError:
+        raise ToolError("Invalid IP address.") from None
+    require(address.is_global and not address.is_multicast, "Supply a public IP.")
+    return await _baidu("/location/ip", ip=str(address), coor="bd09ll")
+
+
+@tool
+async def baidu_road_traffic(
+    model: Literal["road", "bound", "polygon", "around"],
+    road_name: Text | None = None,
+    city: Text | None = None,
+    points: BaiduPoints | None = None,
+    radius: Annotated[int, Field(ge=1, le=1000)] = 500,
+) -> dict:
+    """Traffic by road and city, or BD-09 points (one center, two box corners, or polygon vertices). Radius in meters."""
+    pts = points or []
+    if model == "road":
+        require(bool(city and road_name), "Provide road_name and city.")
+        params = {"city": city, "road_name": road_name}
+    elif model == "around":
+        require(len(pts) == 1, "One center required.")
+        params = {"center": _latlng(pts[0]), "radius": radius}
+    else:
+        require(
+            len(pts) == 2 if model == "bound" else len(pts) >= 3,
+            "Invalid number of points.",
+        )
+        params = {
+            "bounds" if model == "bound" else "vertexes": ";".join(map(_latlng, pts))
+        }
+    return await _baidu(f"/traffic/v1/{model}", **params)
+
+
+@tool
+async def baidu_search_pro(
+    query: Text,
+    region: Text,
+    category: Text | None = None,
+    center: Point | None = None,
+    limit: Count = 3,
+) -> dict:
+    """Semantic search for multiple criteria such as pet-friendly restaurants in a Chinese city."""
+    return await _baidu(
+        "/api_place_pro/v1/region",
+        query=query,
+        region=region,
+        scope=2,
+        page_size=limit,
+        region_limit="true",
+        **clean({"type": category, "center": _latlng(center) if center else None}),
+    )
+
+
+@tool
+async def baidu_district_search(keyword: Text, boundary: bool = False) -> dict:
+    """Find a district code, child districts and optionally boundary coordinates."""
+    return await _baidu(
+        "/api_region_search/v1/", keyword=keyword, sub_admin=1, boundary=int(boundary)
+    )
+
+
+@tool
+async def baidu_uri(
+    service: Literal["search", "direction"],
+    region: Text,
+    query: Text | None = None,
+    origin: Text | None = None,
+    destination: Text | None = None,
+    mode: Literal["transit", "driving", "walking"] = "walking",
+    location: Point | None = None,
+    radius: Annotated[int, Field(ge=1, le=50000)] = 1500,
+) -> dict:
+    """Build a Baidu search or directions link using names and a city. Opens only on user action."""
+    if service == "search":
+        require(bool(query), "Provide a search query.")
+        params = {"query": query}
+        if location:
+            params.update(location=_latlng(location), radius=radius)
+    else:
+        require(bool(origin and destination), "Provide origin and destination.")
+        params = {"origin": origin, "destination": destination, "mode": mode}
+    params.update(region=region, output="html", src="TravelMapsDining")
+    return {
+        "source": "Baidu Maps",
+        "url": f"https://api.map.baidu.com/{service}?" + urlencode(params),
+    }
+
+
+@tool
+async def baidu_geoconv(coords: Text, model: Literal[1, 2, 3, 4, 5, 6] = 1) -> dict:
+    """Convert up to 10 semicolon-separated x,y pairs. 1 GCJ to BD, 2 GPS to BD, 3 BD to Mercator, 4 Mercator to BD, 5 BD to GCJ, 6 Mercator to GCJ."""
+    require(
+        len(coords.split(";")) <= 10
+        and bool(
+            re.fullmatch(
+                r"-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?(?:;-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?)*",
+                coords,
+            )
+        ),
+        "Use longitude,latitude pairs separated by semicolons.",
+    )
+    return await _baidu("/geoconv/v2/", coords=coords, model=model)
+
+
+async def _mark_post(action, **params):
+    ak, sk = _baidu_keys()
+    path = "/api_mark/v1/" + action
+    form = {"ak": ak, "id": "0", "from": "py_mcp", **params}
+    body = urlencode(sorted(form.items()), quote_via=quote)
+    sn = _baidu_sn(path + "?" + body, sk)
+    return await _china_request(
+        "Baidu Maps",
+        "https://api.map.baidu.com" + path,
+        (ak, sk),
+        form=body + "&sn=" + sn,
+    )
+
+
+@mcp.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    }
+)
+async def baidu_mark(text_content: Text, confirm_share: bool = False) -> dict:
+    """Create a shareable Baidu itinerary map. Get explicit consent to send and share the locations before setting confirm_share. Exclude private details."""
+    require(confirm_share, "Confirm sharing these places before creating a map.")
+    data = await _mark_post("submit", msg_type="text", text_content=text_content)
+    if str(data.get("status")) == "240":
+        raise ToolError(
+            "Baidu has not enabled itinerary map creation for this application (240). Use baidu_uri for search or directions links."
+        )
+    _baidu_check(data)
+    map_id = (data.get("result") or {}).get("map_id")
+    require(bool(map_id), "No Baidu map ID returned.")
+    for _ in range(5):
+        await asyncio.sleep(2)
+        data = await _mark_post("result", map_id=str(map_id))
+        if str(data.get("status")) == "0" and data.get("result"):
+            return {"source": "Baidu Maps", "result": data["result"]}
+    raise ToolError("Baidu map submitted but not ready. Avoid duplicate submissions.")
 
 
 @tool
@@ -819,8 +1082,7 @@ async def baidu_place_details(uid: PlaceId) -> dict:
     return await _baidu("/place/v2/detail", uid=uid, scope=2)
 
 
-@tool
-async def meituan_travel(city: Text, query: Text) -> dict:
+async def _meituan(city: Text, query: Text) -> dict:
     """Query Meituan Travel for Chinese dining, hotels, attractions or transport. Recommendations are generated text, not verified Dianping reviews. No orders or bookings."""
     token = os.getenv("MEITUAN_HT_TOKEN", "").strip()
     require(bool(token), "Meituan Travel is not configured.")
@@ -850,10 +1112,148 @@ async def meituan_travel(city: Text, query: Text) -> dict:
         ),
         "Meituan Travel authentication failed.",
     )
+    if "忙不过来" in answer or "快速处理名单" in answer:
+        raise ToolError("Meituan Travel is busy. No verified result returned.")
+    if "不在小团的服务范围" in answer:
+        raise ToolError(
+            "Meituan reported that this request is outside current coverage."
+        )
     return {
         "source": "Meituan Travel",
         "answer": answer.strip().removesuffix("</answer>").strip(),
     }
+
+
+@tool
+async def meituan_travel(city: Text, query: Text) -> dict:
+    """Open-ended read-only Meituan Travel questions. Prefer specialized tools for specific tasks."""
+    return await _meituan(city, query)
+
+
+_DINING = "按分店列出中文全名、地址、最近地铁站、人均人民币、评分及来源、营业时间、招牌菜、原始商户链接。仅列有依据的信息，缺失写未知；不要编造评价或链接。"
+
+
+@tool
+async def meituan_restaurants(
+    city: Text, area: Text, query: Text, limit: Count = 3
+) -> dict:
+    """Find Chinese restaurants by neighborhood, cuisine, meal and budget. Generated recommendations, not a direct Dianping feed."""
+    return await _meituan(
+        city, f"{city}{area}附近找餐厅：{query}。最多{limit}家。" + _DINING
+    )
+
+
+@tool
+async def meituan_restaurant_details(
+    city: Text, branch: Text, question: Text = "招牌菜、价格和排队情况"
+) -> dict:
+    """Ask about one specific restaurant branch, signature dishes, prices, hours and queues."""
+    return await _meituan(
+        city,
+        f"只查{city}的{branch}这家分店：{question}。分店不明确时请说明，不要混合其他店。"
+        + _DINING,
+    )
+
+
+@tool
+async def meituan_compare_restaurants(
+    city: Text,
+    branches: Annotated[list[Text], Field(min_length=2, max_length=5)],
+    criteria: Text = "人均、招牌菜及交通",
+) -> dict:
+    """Compare two to five named branches in one city by price, dishes and user preferences."""
+    return await _meituan(
+        city,
+        f"在{city}对比以下餐厅：{'；'.join(branches)}。重点比较{criteria}。" + _DINING,
+    )
+
+
+@tool
+async def meituan_hotels(
+    city: Text,
+    area: Text,
+    check_in: date,
+    check_out: date,
+    preferences: Text = "交通便利",
+) -> dict:
+    """Compare hotel options for a specific stay, including location and indicative rates."""
+    require(check_out > check_in, "Check-out must be after check-in.")
+    return await _meituan(
+        city,
+        f"查询{city}{area}酒店，{check_in}入住，{check_out}退房，{preferences}。列出地点、参考房价、计价单位和来源。",
+    )
+
+
+@tool
+async def meituan_attractions(city: Text, query: Text) -> dict:
+    """Look up attractions, opening hours, indicative ticket prices and visit planning."""
+    return await _meituan(
+        city, f"查询{city}景点及门票信息：{query}。提供开放时间、价格和预约要求。"
+    )
+
+
+@tool
+async def meituan_itinerary(
+    city: Text, days: Annotated[int, Field(ge=1, le=21)], interests: Text
+) -> dict:
+    """Plan a day-by-day itinerary with meals, sights and transport."""
+    return await _meituan(
+        city,
+        f"{city}{days}日旅行规划：{interests}。按天和顺路顺序列出景点、当地美食和交通。",
+    )
+
+
+@tool
+async def meituan_local_transport(
+    city: Text, origin: Text, destination: Text, preferences: Text = "公共交通优先"
+) -> dict:
+    """Compare local transit and airport transfers without reserving a ride."""
+    return await _meituan(
+        city,
+        f"{city}市内从{origin}到{destination}怎么走？{preferences}。列出耗时、费用和换乘。",
+    )
+
+
+@tool
+async def meituan_vacations(city: Text, destination: Text, preferences: Text) -> dict:
+    """Research holiday packages and guided tours from the given departure city."""
+    return await _meituan(
+        city,
+        f"查询从{city}到{destination}度假和跟团游产品。{preferences}。说明参考报价、包含和自费项目。",
+    )
+
+
+@tool
+async def meituan_trains(
+    origin: Text, destination: Text, departure: date, preferences: Text = "直达优先"
+) -> dict:
+    """Check trains by departure city, destination and date. Verify availability before travel."""
+    return await _meituan(
+        origin,
+        f"查询{departure}从{origin}到{destination}的火车高铁。{preferences}。请列出班次、起止站、时刻和参考价格，没有实时结果时请说明。",
+    )
+
+
+@tool
+async def meituan_flights(
+    origin: Text, destination: Text, departure: date, preferences: Text = "直达优先"
+) -> dict:
+    """Check flights by departure city, destination and date. Verify availability before travel."""
+    return await _meituan(
+        origin,
+        f"查询{departure}从{origin}到{destination}的航班。{preferences}。请列出班次、起止站、时刻和参考价格，没有实时结果时请说明。",
+    )
+
+
+@tool
+async def meituan_coaches(
+    origin: Text, destination: Text, departure: date, preferences: Text = "直达优先"
+) -> dict:
+    """Check coaches by departure city, destination and date. Verify availability before travel."""
+    return await _meituan(
+        origin,
+        f"查询{departure}从{origin}到{destination}的长途汽车。{preferences}。请列出班次、起止站、时刻和参考价格，没有实时结果时请说明。",
+    )
 
 
 def _amap_key():
@@ -1052,7 +1452,7 @@ async def maps_direction_bicycling(origin: Text, destination: Text) -> dict:
     return await _amap_call("maps_direction_bicycling", locals())
 
 
-def _amap_code(value):
+def _provider_code(value):
     s = str(value)
     return s if re.fullmatch(r"-?[0-9]{1,12}", s) else "unknown"
 
@@ -1093,7 +1493,7 @@ async def bus_line_lookup(city: str, line: str) -> dict:
     if str(data.get("status")) != "1":
         raise ToolError(
             "Amap bus lookup failed (code "
-            + _amap_code(data.get("infocode"))
+            + _provider_code(data.get("infocode"))
             + "). Check key permissions/quota."
         )
     fields = (
@@ -1152,7 +1552,7 @@ async def future_drive_eta(
     if str(data.get("errcode")) != "0":
         raise ToolError(
             "Amap future driving failed (code "
-            + _amap_code(data.get("errcode"))
+            + _provider_code(data.get("errcode"))
             + "). This endpoint requires enterprise access and key entitlement."
         )
     result = []

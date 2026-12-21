@@ -3,6 +3,7 @@
 import json
 import os
 import unittest
+from datetime import date, timedelta
 from unittest.mock import patch
 
 import httpx
@@ -152,6 +153,68 @@ AMAP = {
 }
 
 
+P = {"latitude": 39.915, "longitude": 116.417}
+Q = {"latitude": 39.920867, "longitude": 116.409241}
+BAIDU = {
+    "baidu_geocode": {"address": "北京市海淀区上地十街10号"},
+    "baidu_reverse_geocode": {"location": P},
+    "baidu_search_places": {"query": "烤鸭", "center": P},
+    "baidu_place_details": {"uid": "138d1329c51e33bf8bf15ddb"},
+    "baidu_directions_matrix": {"origins": [P], "destinations": [Q]},
+    "baidu_directions": {"origin": P, "destination": Q},
+    "baidu_weather": {"district_id": "110101"},
+    "baidu_ip_location": {"ip": "202.198.16.3"},
+    "baidu_road_traffic": {"model": "road", "road_name": "东二环", "city": "北京市"},
+    "baidu_search_pro": {"query": "适合家庭聚餐的烤鸭店", "region": "北京市"},
+    "baidu_district_search": {"keyword": "东城区"},
+    "baidu_uri": {"service": "search", "region": "北京", "query": "故宫"},
+    "baidu_geoconv": {"coords": "116.397,39.91"},
+    "baidu_mark": {
+        "text_content": "北京一日游，从天安门广场步行到故宫博物院，再到景山公园。",
+        "confirm_share": True,
+    },
+}
+
+D1 = (date.today() + timedelta(days=7)).isoformat()
+D2 = (date.today() + timedelta(days=8)).isoformat()
+MEITUAN = {
+    "meituan_travel": {"city": "北京", "query": "推荐一个故宫附近的景点，只说名称。"},
+    "meituan_restaurants": {
+        "city": "北京",
+        "area": "王府井",
+        "query": "烤鸭",
+        "limit": 1,
+    },
+    "meituan_restaurant_details": {"city": "北京", "branch": "四季民福烤鸭店故宫店"},
+    "meituan_compare_restaurants": {
+        "city": "北京",
+        "branches": ["四季民福烤鸭店故宫店", "大鸭梨烤鸭王府井臻选店"],
+    },
+    "meituan_hotels": {
+        "city": "北京",
+        "area": "王府井",
+        "check_in": D1,
+        "check_out": D2,
+        "preferences": "一家酒店即可",
+    },
+    "meituan_attractions": {"city": "北京", "query": "天坛开放时间"},
+    "meituan_itinerary": {"city": "北京", "days": 1, "interests": "故宫附近，简短"},
+    "meituan_local_transport": {
+        "city": "北京",
+        "origin": "北京站",
+        "destination": "王府井",
+    },
+    "meituan_vacations": {
+        "city": "北京",
+        "destination": "天津",
+        "preferences": "一日游",
+    },
+}
+MEITUAN["meituan_trains"] = {"origin": "北京", "destination": "上海", "departure": D1}
+MEITUAN["meituan_flights"] = {"origin": "北京", "destination": "上海", "departure": D1}
+MEITUAN["meituan_coaches"] = {"origin": "北京", "destination": "上海", "departure": D1}
+
+
 class Contracts(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.calls = []
@@ -179,20 +242,18 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 49)
+        self.assertEqual(len(tools), 71)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
             | set(AMAP)
             | {"bus_line_lookup", "future_drive_eta"}
-            | {
-                "baidu_geocode",
-                "baidu_search_places",
-                "baidu_place_details",
-                "meituan_travel",
-            },
+            | set(BAIDU)
+            | set(MEITUAN),
         )
-        self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
+        self.assertEqual(
+            [t.name for t in tools if not t.annotations.readOnlyHint], ["baidu_mark"]
+        )
         bodies = {}
         for name, (method, host, path, args) in PATHS.items():
             with self.subTest(name=name):
@@ -524,3 +585,49 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
                 res.content = [SimpleNamespace(type="text", text=text)]
                 result = await self.client.call_tool(name, AMAP[name])
                 self.assertEqual(result.structured_content["data"], expected)
+
+    async def test_travel_catalog(self):
+        os.environ.update(
+            BAIDU_MAPS_AK="exampleAK",
+            BAIDU_MAPS_SK="exampleSK",
+            MEITUAN_HT_TOKEN="exampleMT",
+        )
+        self.answer = {
+            "status": 0,
+            "result": {"routes": [{"duration": 50, "distance": 112}]},
+        }
+        for name, args in BAIDU.items():
+            if name == "baidu_mark":
+                continue
+            result = await self.client.call_tool(name, args)
+            if name == "baidu_directions_matrix":
+                self.assertEqual(
+                    result.structured_content["pairs"][0]["route"]["distance"], 112
+                )
+                self.assertIn("timestamp", self.calls[-1].url.params)
+        self.calls.clear()
+        denied = await self.client.call_tool(
+            "baidu_mark", {"text_content": "example"}, raise_on_error=False
+        )
+        self.assertTrue(denied.is_error)
+        self.assertFalse(self.calls)
+        self.answer = {"status": 240}
+        denied = await self.client.call_tool(
+            "baidu_mark", BAIDU["baidu_mark"], raise_on_error=False
+        )
+        self.assertIn("240", str(denied.content))
+        self.assertNotIn("exampleSK", str(self.calls[-1].content))
+        self.assertNotIn("authorization", self.calls[-1].headers)
+        self.answer = {"code": 0, "data": "test result"}
+        self.calls.clear()
+        for name, args in MEITUAN.items():
+            r = await self.client.call_tool(name, args)
+            self.assertEqual(r.structured_content["answer"], "test result")
+            self.assertIn("仅查询", json.loads(self.calls[-1].content)["query"])
+        self.assertEqual(len(self.calls), len(MEITUAN))
+        resources = await self.client.list_resources()
+        uri = "skill://meituan-travel/SKILL.md"
+        self.assertIn(uri, [str(x.uri) for x in resources])
+        skill = (await self.client.read_resource(uri))[0].text
+        for name in MEITUAN:
+            self.assertIn(name, skill)

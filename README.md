@@ -1,6 +1,6 @@
 # Travel Maps & Dining
 
-Read-only FastMCP server for privately hosted travel tools. Use Amap, Baidu Maps and Meituan Travel for China and Google Maps elsewhere. This is a client routing preference. The server does not geofence free-text destinations.
+FastMCP server for privately hosted travel tools. Use Amap, Baidu Maps and Meituan Travel for China and Google Maps elsewhere. This is a client routing preference. The server does not geofence free-text destinations.
 
 The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex plan routes and prepare batches of pins. With your authorization, Codex can save them through a signed-in browser.
 
@@ -8,7 +8,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 49 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 71 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -52,3 +52,9 @@ Configure these sensitive production variables only in the authenticated Gateway
 - The same key supports [bus_line_lookup](https://lbs.amap.com/api/webservice/guide/api-advanced/bus-inquiry) for scheduled terminus departures. [future_drive_eta](https://lbs.amap.com/api/webservice/guide/api-advanced/advanced-path) requires enterprise permission. Error 10012 indicates insufficient privileges. For current trips use maps_direction_driving and label the result as current.
 
 Each tool contacts only its named provider. Keep prices, ratings and IDs separate across providers. Use only with appropriate account permissions and licenses.
+
+## Query catalog
+
+The server exposes the [Meituan Travel skill](skills/meituan-travel/SKILL.md) at `skill://meituan-travel/SKILL.md`. The 12 meituan_* tools specialize one read-only Travel query API. They cover restaurant discovery, branch details and comparison, hotels, attractions, itineraries, local transport, vacation packages, flights, trains, coaches and general questions. Coverage depends on the upstream service. Private errands and coupon authentication stay off this server.
+
+All 14 [Baidu Maps MCP capabilities](https://lbsyun.baidu.com/docs/ai/mcpserver/introduction) have baidu_* wrappers using signed Web Service calls or URI construction. Search, details, reverse geocoding, route planning, weather, district codes, traffic, coordinate conversion and IP lookup use Baidu inputs. Directions require timestamped signatures. For explicit matrix requests, baidu_directions_matrix uses one signed Direction Lite lookup per pair, up to six. baidu_mark creates a shareable link only with confirm_share and provider approval. It submits once and checks completion at most five times. A 240 response means the application lacks the service permission. baidu_uri can always build a search or route link without storing an itinerary.
