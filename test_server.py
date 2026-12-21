@@ -106,6 +106,52 @@ PATHS = {
 }
 
 
+START = "116.397428,39.90923"
+END = "116.407526,39.90403"
+PAIR = {"origin": START, "destination": END}
+AMAP = {
+    "maps_geo": {"address": "北京市天安门"},
+    "maps_regeocode": {"location": START},
+    "maps_weather": {"city": "北京"},
+    "maps_ip_location": {"ip": "114.114.114.114"},
+    "maps_text_search": {"keywords": "故宫博物院", "city": "北京", "citylimit": True},
+    "maps_search_detail": {"id": "B000A8UIN8"},
+    "maps_around_search": {
+        "keywords": "烤鸭",
+        "location": START,
+        "radius": "2000",
+        "strategy": 1,
+    },
+    "maps_direction_driving": PAIR,
+    "maps_direction_bicycling": PAIR,
+    "maps_direction_walking": PAIR,
+    "maps_direction_transit_integrated": {**PAIR, "city": "北京", "cityd": "北京"},
+    "maps_distance": {"origins": START, "destination": END, "type": "0"},
+    "maps_schema_navi": {"lon": "116.397428", "lat": "39.90923"},
+    "maps_schema_take_taxi": {
+        "dlon": "116.397428",
+        "dlat": "39.90923",
+        "dname": "天安门",
+    },
+    "maps_schema_personal_map": {
+        "orgName": "北京",
+        "lineList": [
+            {
+                "title": "故宫",
+                "pointInfoList": [
+                    {
+                        "lat": 39.916,
+                        "lon": 116.397,
+                        "name": "故宫博物院",
+                        "poiId": "B000A8UIN8",
+                    }
+                ],
+            }
+        ],
+    },
+}
+
+
 class Contracts(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.calls = []
@@ -133,10 +179,12 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 32)
+        self.assertEqual(len(tools), 49)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
+            | set(AMAP)
+            | {"bus_line_lookup", "future_drive_eta"}
             | {
                 "baidu_geocode",
                 "baidu_search_places",
@@ -391,3 +439,88 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
             self.answer = {"code": 0, "data": data}
             await reject("meituan_travel", city="北京", query="酒店")
         self.assertEqual(len(self.calls), 6)
+
+    async def test_amap_tools(self):
+        os.environ["AMAP_WEB_SERVICE_KEY"] = "test-amap"
+        with patch.object(server, "Client") as client:
+            remote = client.return_value.__aenter__.return_value
+            remote.call_tool.return_value.content = []
+            remote.call_tool.return_value.structured_content = {"ok": True}
+            for name, args in AMAP.items():
+                result = await self.client.call_tool(name, args)
+                self.assertEqual(result.structured_content["source"], "Amap")
+                remote.call_tool.assert_awaited_with(name, args)
+            remote.call_tool.return_value.structured_content = {"message": "test-amap"}
+            res = await self.client.call_tool(
+                "maps_geo", AMAP["maps_geo"], raise_on_error=False
+            )
+            self.assertTrue(res.is_error)
+            self.assertNotIn("test-amap", str(res.content))
+        self.answer = {
+            "status": "1",
+            "buslines": [{"name": "1路", "busstops": [{"name": "中山公园"}]}],
+        }
+        bus = await self.client.call_tool(
+            "bus_line_lookup", {"line": "1路", "city": "北京"}
+        )
+        self.assertEqual(
+            bus.structured_content["lines"][0]["stops"][0]["name"], "中山公园"
+        )
+        self.answer = {
+            "errcode": 0,
+            "data": {"time_infos": [{"starttime": 10, "elements": [{"duration": 35}]}]},
+        }
+        when = (server.datetime.now(server.UTC) + server.timedelta(hours=2)).isoformat()
+        eta = await self.client.call_tool(
+            "future_drive_eta", {**PAIR, "departure": when}
+        )
+        self.assertEqual(
+            eta.structured_content["forecast"][0]["routes"][0]["duration_minutes"], 35
+        )
+        self.assertEqual(len(self.calls), 2)
+        for req in self.calls:
+            self.assertEqual(req.url.host, "restapi.amap.com")
+            self.assertEqual(req.url.params["key"], "test-amap")
+        invalid = await self.client.call_tool(
+            "future_drive_eta",
+            {**PAIR, "departure": "2020-01-01T00:00:00"},
+            raise_on_error=False,
+        )
+        self.assertTrue(invalid.is_error)
+        self.assertEqual(len(self.calls), 2)
+
+    async def test_amap_redaction(self):
+        os.environ["AMAP_WEB_SERVICE_KEY"] = "synthetic-amap-secret"
+        self.answer = {
+            "errcode": "10012",
+            "errmsg": "INSUFFICIENT_PRIVILEGES",
+            "key": "synthetic-amap-secret",
+        }
+        when = (server.datetime.now(server.UTC) + server.timedelta(hours=2)).isoformat()
+        result = await self.client.call_tool(
+            "future_drive_eta", {**PAIR, "departure": when}, raise_on_error=False
+        )
+        self.assertTrue(result.is_error)
+        self.assertIn("10012", str(result.content))
+        self.assertNotIn("synthetic-amap-secret", str(result.content))
+        with patch.object(server, "Client") as client:
+            from types import SimpleNamespace
+
+            res = client.return_value.__aenter__.return_value.call_tool.return_value
+            res.structured_content = None
+            for name, text, expected in [
+                (
+                    "maps_schema_take_taxi",
+                    "打开amapuri://drive/takeTaxi?test=1",
+                    {"uri": "amapuri://drive/takeTaxi?test=1"},
+                ),
+                (
+                    "maps_geo",
+                    '{"results":[{"city":"北京"}]}',
+                    {"results": [{"city": "北京"}]},
+                ),
+                ("maps_ip_location", '{"province":"","city":""}', None),
+            ]:
+                res.content = [SimpleNamespace(type="text", text=text)]
+                result = await self.client.call_tool(name, AMAP[name])
+                self.assertEqual(result.structured_content["data"], expected)
