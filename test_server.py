@@ -949,6 +949,15 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await run(city_pinyin="../other")).is_error)
             self.assertTrue((await run(category="x")).is_error)
             self.assertEqual(len(self.calls), 1)
+            html = html.replace(url, "https://www.amap.com/ranking/test")
+            self.assertTrue((await run(district_adcode=None)).is_error)
+            html += '<a class="adcode-filter-tab active" href="/ranking/test/shop" data-adcode="all"></a>'
+            self.assertTrue((await run(district_adcode=None)).is_error)
+            self.assertTrue((await run()).is_error)
+            shop = await run(district_adcode=None, category="shop")
+            self.assertEqual(
+                shop.structured_content["url"], "https://www.amap.com/ranking/test/shop"
+            )
             html = "<html>no board</html>"
             self.assertTrue((await run()).is_error)
             self.code = 403

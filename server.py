@@ -1365,8 +1365,6 @@ def _board_list(data, city, category, district):
     )
     url = _board_url(city, category, district)
     allowed = {url}
-    if category == "food" and not district:
-        allowed.add(f"https://www.amap.com/ranking/{city}")
     require(
         data.get("url") in allowed,
         "The published board URL does not match the requested city, category or district.",
@@ -1431,6 +1429,7 @@ class _AmapBoardPage(HTMLParser):
         self.cards = {}
         self.field = None
         self.area = None
+        self.active_paths = []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -1439,6 +1438,7 @@ class _AmapBoardPage(HTMLParser):
             self.script = "ld" if a.get("type") == "application/ld+json" else "skip"
         elif tag == "a" and "adcode-filter-tab" in classes and "active" in classes:
             self.area = a.get("data-adcode")
+            self.active_paths.append(a.get("href"))
         elif tag == "a" and "poi-card" in classes:
             link = re.fullmatch(r"/place/([A-Za-z0-9_-]{5,60})", a.get("href") or "")
             self.card = {"poi_id": link[1]} if link else {}
@@ -1487,7 +1487,18 @@ def _read_board(page, city, category, district):
         len(doc.lists) == 1, "No unambiguous published list. Check the board in Amap."
     )
     require(doc.area in (None, district or "all"), "Amap displayed a different area.")
-    result = _board_list(doc.lists[0], city, category, district)
+    data = doc.lists[0]
+    url = _board_url(city, category, district)
+    # Citywide categories share one canonical URL. Verify the selected link.
+    shared = not district and data.get("url") == f"https://www.amap.com/ranking/{city}"
+    if shared or doc.active_paths:
+        require(
+            doc.active_paths == [url.removeprefix("https://www.amap.com")],
+            "Amap displayed a different ranking filter.",
+        )
+    if shared:
+        data = data | {"url": url}
+    result = _board_list(data, city, category, district)
     for row in result["entries"]:
         row.update(doc.cards.get(row["name"], {}))
     match = re.search(
