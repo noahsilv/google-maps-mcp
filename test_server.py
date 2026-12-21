@@ -133,8 +133,17 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 28)
-        self.assertEqual({t.name for t in tools}, set(PATHS))
+        self.assertEqual(len(tools), 32)
+        self.assertEqual(
+            {t.name for t in tools},
+            set(PATHS)
+            | {
+                "baidu_geocode",
+                "baidu_search_places",
+                "baidu_place_details",
+                "meituan_travel",
+            },
+        )
         self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
         bodies = {}
         for name, (method, host, path, args) in PATHS.items():
@@ -304,3 +313,81 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(result.structured_content, self.answer)
         self.assertEqual(json.loads(self.calls[0].content)["regionCode"], "LA")
+
+    async def test_china_providers(self):
+        import hashlib
+        from urllib.parse import quote_plus
+
+        os.environ.update(
+            BAIDU_MAPS_AK="test-access",
+            BAIDU_MAPS_SK="test-signing",
+            MEITUAN_HT_TOKEN="test-token",
+        )
+        for name, args, path in [
+            ("baidu_geocode", {"address": "北京 A&B"}, "/geocoding/v3/"),
+            (
+                "baidu_search_places",
+                {"query": "烤鸭", "city": "北京"},
+                "/place/v2/search",
+            ),
+            (
+                "baidu_search_places",
+                {"query": "烤鸭", "center": POINT},
+                "/place/v2/search",
+            ),
+            ("baidu_place_details", {"uid": "abcde123"}, "/place/v2/detail"),
+        ]:
+            self.answer = {"status": 0, "result": {"uid": "abcde123"}}
+            result = await self.client.call_tool(name, args)
+            self.assertEqual(result.structured_content["coordinates"], "BD-09")
+            req = self.calls[-1]
+            self.assertEqual(req.url.host, "api.map.baidu.com")
+            self.assertEqual(req.url.path, path)
+            self.assertNotIn("authorization", req.headers)
+            self.assertNotIn("test-signing", str(req.url))
+            target, sn = req.url.raw_path.decode().split("&sn=")
+            self.assertEqual(
+                sn,
+                hashlib.md5(
+                    quote_plus(target + "test-signing").encode(), usedforsecurity=False
+                ).hexdigest(),
+            )
+            if "center" in args:
+                self.assertEqual(req.url.params["location"], "48.85,2.29")
+        self.answer = {"code": 0, "data": "烤鸭</answer>"}
+        result = await self.client.call_tool(
+            "meituan_travel", {"city": "北京", "query": "烤鸭"}
+        )
+        self.assertEqual(result.structured_content["answer"], "烤鸭")
+        req = self.calls[-1]
+        self.assertEqual(req.url.host, "mcp-open-cater.meituan.com")
+        self.assertEqual(req.headers["authorization"], "test-token")
+        self.assertEqual(json.loads(req.content)["channel"], "meituan-developer")
+        self.assertNotIn(b"test-token", req.content)
+        self.assertEqual(len(self.calls), 5)
+
+    async def test_china_errors(self):
+        async def reject(name, **args):
+            resp = await self.client.call_tool(name, args, raise_on_error=False)
+            self.assertTrue(resp.is_error)
+            self.assertNotIn("secret-test", str(resp.content))
+
+        await reject("baidu_geocode", address="北京")
+        await reject("meituan_travel", city="北京", query="酒店")
+        await reject("baidu_search_places", query="food", city="北京", center=POINT)
+        self.assertFalse(self.calls)
+        os.environ.update(
+            BAIDU_MAPS_AK="secret-test-ak",
+            BAIDU_MAPS_SK="secret-test-sk",
+            MEITUAN_HT_TOKEN="secret-test-token",
+        )
+        for self.code, self.answer in [
+            (302, {}),
+            (200, {"status": 211}),
+            (200, {"status": 0, "result": "secret-test-sk"}),
+        ]:
+            await reject("baidu_geocode", address="北京")
+        for data in ["secret-test-token", "鉴权失败", "x" * server.LIMIT]:
+            self.answer = {"code": 0, "data": data}
+            await reject("meituan_travel", city="北京", query="酒店")
+        self.assertEqual(len(self.calls), 6)

@@ -1,6 +1,6 @@
 # Google Maps Travel
 
-Read-only FastMCP server for privately hosted travel tools outside China. This is a client routing preference. The server does not geofence free-text destinations.
+Read-only FastMCP server for privately hosted travel tools. Use Baidu Maps and Meituan Travel for China and Google Maps elsewhere. This is a client routing preference. The server does not geofence free-text destinations.
 
 The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex plan routes and prepare batches of pins. With your authorization, Codex can save them through a signed-in browser.
 
@@ -8,7 +8,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 28 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 32 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -34,9 +34,18 @@ Demo mode blocks Compute Route Matrix, Roads, standalone Air Quality and standal
 - For `resolve_names` and `resolve_maps_urls`, send 1–20 exact places or single-place Maps links. Preserve order, confidence and failedRequests. Pass through Google's [saveToMapsUrl](https://developers.google.com/maps/ai/maps-experience-agent-tools/resolution-api) unchanged when present. It covers successful matches only. The user opens it and saves in Maps. No favorites or saved-list access.
 - Stops are address strings, `{"placeId":"…"}` objects or numeric latitude/longitude objects. A route retrieval token expires after ten minutes. Use only public test venues for onboarding. Show route warnings and check individual matrix statuses.
 - Follow [Maps Experience usage and attribution](https://developers.google.com/maps/ai/maps-experience-agent-tools#policies_and_terms_of_service) and [Places policies](https://developers.google.com/maps/documentation/places/web-service/policies). Show Google Maps source previews immediately after the supported content with direct placeUrl links. Keep third-party credits and route/weather attribution. Respect applicable service-specific retention limits. Place IDs have a storage exception under Places policies that does not extend to full results.
-- This application has no database, cache, log output for requests or result persistence. It disables Python logging in its isolated process. Requests send supplied inputs to Google over TLS, using a fixed host and field mask, a header key and no redirects, automatic pagination or retries. One upstream call per tool invocation, 15 seconds and 512 KiB maximum. Do not enable debug tracing.
+- This application has no database, cache, log output for requests or result persistence. It disables Python logging in its isolated process. Google requests send supplied inputs to Google over TLS, using a fixed host and field mask, a header key and no redirects, automatic pagination or retries. One upstream call per tool invocation, 15 seconds and 512 KiB maximum. Do not enable debug tracing.
 - Host observability and chat history are separate. Before sending Maps content, verify that the host and client do not persist payloads and the model does not cache, store, train on or improve from that content. If these conditions cannot be met, leave the integration unkeyed. A private repo or OAuth by itself does not ensure these conditions.
 
 ## Local verification
 
 Use Python 3.12 with an isolated environment. Run `python -m pip install -r requirements.txt`, then `python -m unittest -v`. Tests use fake server keys and mock every HTTP request. Build the package with `uv build --wheel`. After deployment confirm anonymous MCP initialization is rejected and verify OAuth tool discovery from the intended client. An offline test cannot confirm key permissions, SKU eligibility, coverage or a live response.
+
+## China travel tools
+
+Configure these sensitive production variables only in the authenticated Gateway environment. Never add credentials to tool arguments, examples, logs or source control.
+
+- [Baidu Maps](https://lbsyun.baidu.com/apiconsole/key) uses BAIDU_MAPS_AK and BAIDU_MAPS_SK with server-side SN signing. Use baidu_geocode for addresses, baidu_search_places with either a city or a BD-09 center, and baidu_place_details for a returned Baidu UID. Use Baidu coordinates directly, without mixing in Google or Amap coordinates. See [search fields](https://lbsyun.baidu.com/docs/webapi/placev3/guide/webservice-placeapiV3/interfaceDocumentV2).
+- [Meituan Travel](https://developer.meituan.com/zh/v2/dev/doc) uses MEITUAN_HT_TOKEN for meituan_travel. Provide a city and a concise question. Allow up to 120 seconds. The answer is generated prose and can include app links. Attribute it to Meituan Travel. Direct Dianping review data requires separate permissions.
+
+Each tool contacts only its named provider. Keep prices, ratings and IDs separate across providers. Use only with appropriate account permissions and licenses.
