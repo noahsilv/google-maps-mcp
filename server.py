@@ -2293,22 +2293,7 @@ def _dining_run(operation, params):
             )
         if operation == "trends":
             return {"source": "Meituan Dining", "keywords": result["hotWords"][:25]}
-        items = [
-            {
-                k: item[k]
-                for k in (
-                    "poiName",
-                    "productName",
-                    "salePrice",
-                    "distanceText",
-                    "poiDpFiveScore",
-                    "productId",
-                    "poiId",
-                )
-                if k in item
-            }
-            for item in result["productList"][:10]
-        ]
+        items = [_dining_listing(item) for item in result["productList"][:10]]
         require(
             params["token"] not in json.dumps(items, ensure_ascii=False),
             "Unexpected dining response.",
@@ -2316,6 +2301,15 @@ def _dining_run(operation, params):
         return {
             "source": "Meituan Dining",
             "deals": items,
+            "listing_fields": sorted(
+                {
+                    k
+                    for x in result["productList"][:10]
+                    for k in x
+                    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,48}", k)
+                    and not re.search("token|secret|auth|cookie", k, re.IGNORECASE)
+                }
+            ),
             "currency": "CNY",
             "more": not result.get("isLastPage", True),
         }
@@ -2381,6 +2375,126 @@ async def meituan_dining_deals(
             "token": token,
         },
     )
+
+
+def _dining_listing(item):
+    keys = (
+        "poiName",
+        "productName",
+        "salePrice",
+        "distanceText",
+        "poiDpFiveScore",
+        "productId",
+        "poiId",
+        "originalPrice",
+        "poiAddress",
+        "productDescription",
+        "reservationRequired",
+        "blackoutDates",
+        "validity",
+        "useRules",
+        "productDetail",
+        "packageContent",
+        "dishList",
+        "menuItems",
+        "chooseGroups",
+        "drinks",
+        "sides",
+        "portionSize",
+        "weight",
+        "quantity",
+        "unit",
+        "unitPrice",
+        "name",
+        "dishName",
+        "count",
+        "options",
+        "chooseCount",
+        "price",
+        "description",
+        "items",
+    )
+
+    def select(x):
+        if isinstance(x, list):
+            return [select(v) for v in x[:100]]
+        if isinstance(x, dict):
+            return {k: select(v) for k, v in x.items() if k in keys and v is not None}
+        return x
+
+    record = select(item)
+    for field in ("imageUrl", "productUrl", "purchaseUrl", "detailUrl"):
+        link = item.get(field)
+        if isinstance(link, str):
+            u = urlsplit(link)
+            if (
+                u.scheme == "https"
+                and u.hostname
+                and u.hostname.endswith(
+                    (".meituan.com", ".meituan.net", ".dianping.com")
+                )
+                and not u.username
+                and not u.query
+                and not u.fragment
+            ):
+                record[field] = link
+    return record
+
+
+@tool
+async def meituan_dining_deal_detail(
+    product_id: Text,
+    poi_id: Text,
+    keyword: Text,
+    city_id: DiningCity,
+    center: Point,
+    radius_km: Annotated[float, Field(gt=0, le=50)] = 6,
+) -> dict:
+    """Refresh the original Meituan Dining search using the same keyword, city_id, center and radius. Match both productId and poiId as strings. Returns only verified listing fields. No standalone menu endpoint, claims, checkout or inferred dishes."""
+    results = await meituan_dining_deals(keyword, city_id, center, radius_km)
+    found = [
+        d
+        for d in results["deals"]
+        if str(d.get("productId", "")) == product_id
+        and str(d.get("poiId", "")) == poi_id
+    ]
+    require(
+        len(found) == 1,
+        "No unique match on this search page. Refresh deals and verify both IDs. This does not establish expiry.",
+    )
+    deal = found[0]
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        orig = Decimal(str(deal.get("originalPrice")))
+        sale = Decimal(str(deal.get("salePrice")))
+        if orig.is_finite() and sale.is_finite() and 0 <= sale <= orig <= 10000000:
+            deal["saving_from_list_price_cny"] = str(orig - sale)
+    except InvalidOperation:
+        pass
+    fields = {
+        "menu": ["dishList", "menuItems", "packageContent", "productDetail"],
+        "portions": ["portionSize", "weight", "quantity"],
+        "options": ["chooseGroups", "options"],
+        "unit_prices": ["unitPrice"],
+        "original_price": ["originalPrice"],
+        "drinks": ["drinks"],
+        "sides": ["sides"],
+        "reservations": ["reservationRequired"],
+        "blackouts": ["blackoutDates"],
+        "purchase_link": ["purchaseUrl"],
+    }
+    return {
+        "source": "Meituan Dining, exact match on refreshed search page",
+        "currency": "CNY",
+        "deal": deal,
+        "missing_top_level_fields": [
+            k
+            for k, v in fields.items()
+            if not any(deal.get(f) not in (None, "", [], {}) for f in v)
+        ],
+        "notice": "Missing information is unknown. A package title or photo cannot establish servings, ingredients or restrictions. A list price is not an itemized menu. No order was created.",
+    }
 
 
 SocialPlatform = Literal[

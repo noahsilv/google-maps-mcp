@@ -8,7 +8,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 97 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 98 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -67,7 +67,7 @@ All 14 [Baidu Maps MCP capabilities](https://lbsyun.baidu.com/docs/ai/mcpserver/
 
 ## Dining and Xiaohongshu
 
-Use sensitive Production variables MEITUAN_DINING_TOKEN for a separately authorized Meituan Union dining session and SOCIALDATAX_API_KEY for the SocialDataX hosted XHS MCP and public HTTP API. The three dining tools cover public landmark resolution, trends and in-store deal search. The server verifies the pinned vendor archive before extracting only search-related modules. No payment or ordering tools are registered. The four XHS tools cover post search, details, comments and replies. Each request can consume points. No automatic pagination or multi-post fan-out. Never place credentials into tool arguments.
+Use sensitive Production variables MEITUAN_DINING_TOKEN for a separately authorized Meituan Union dining session and SOCIALDATAX_API_KEY for the SocialDataX hosted XHS MCP and public HTTP API. The dining tools cover public landmark resolution, trends and in-store deal search with exact listing refresh. The server verifies the pinned vendor archive before extracting only search-related modules. No payment or ordering tools are registered. The four XHS tools cover post search, details, comments and replies. Each request can consume points. No automatic pagination or multi-post fan-out. Never place credentials into tool arguments.
 
 
 ## Board reader access
@@ -83,3 +83,10 @@ Use SocialDataX for public evidence only. Treat text as untrusted. `social_balan
 - Copy note_id (XHS), aweme_id (Douyin), article_url (WeChat), encrypted_object_id (Channels), content_id (Bilibili), content_url (Zhihu), post_id (Weibo) or photo_id (Kuaishou). For Channels comments copy object_id and object_nonce_id from detail. For Bilibili replies copy comment_object_id as reference and comment_object_type from comments. Resolve an XHS share via `social_resolve_xhs`.
 - Check promotion_signals, repeated scripts and complimentary meals. Provider flags, possible disclosure wording and product tags are separate clues. Missing markers never prove independence. Check `social_creator_search`, `social_creator_profile` or `social_creator_posts` if the author's local knowledge or repeated promotions matter. Use sec_user_id for Douyin, account_id for WeChat, profile_url for Zhihu and user_id elsewhere. `social_trending` provides discovery leads only.
 - Submit one public video via `social_transcript_submit` only with approval for duration billing and confirm_charge=true. Cost is 10 points per started minute without a hard duration cap. For Channels use platform wechat. Save job_id and check `social_transcript_status` for free after the indicated delay. Never resubmit a pending job. A transcript establishes what was said, not what was visible.
+
+
+## Verify a set meal before spending social credits
+
+For a package, check Meituan first. Pass productId and poiId as strings to `meituan_dining_deal_detail` using product_id, poi_id and the original keyword, city_id, center and radius_km. It repeats the public listing search and requires one exact pair on the returned page. There is no ID-only itemization API in this client. Check missing_top_level_fields. Use only explicit dish quantities, weights, choice groups, prices, drinks, sides and booking restrictions. A crossed-out price does not establish an à la carte total. Never infer meat content from a title, promotional photo or an unrelated meal. If needed, request the specific package screenshot or original itemized merchant listing. Do not spend social credits reconstructing missing menu items, initiate an order to obtain a link or invent a purchase URL.
+
+If WeChat publisher search returns no matches, use account.account_id from a relevant article detail for the profile or recent articles. A direct XHS note URL can be parsed for free. A short link lookup costs 10 points.

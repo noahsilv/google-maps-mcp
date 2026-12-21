@@ -242,7 +242,7 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 97)
+        self.assertEqual(len(tools), 98)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
@@ -277,6 +277,7 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
                 "xhs_note_comments",
                 "xhs_comment_replies",
                 "meituan_dining_deals",
+                "meituan_dining_deal_detail",
                 "meituan_dining_location",
                 "meituan_dining_trends",
                 "meituan_errands_status",
@@ -1136,3 +1137,49 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(r.structured_content["note_info"]["note_id"], "a" * 24)
         self.assertFalse(self.calls)
+
+    async def test_dining_exact_match(self):
+        os.environ["MEITUAN_DINING_TOKEN"] = "fake-test-key"
+        item = server._dining_listing(
+            {
+                "productId": "001",
+                "poiId": "234",
+                "productName": "Test",
+                "salePrice": 78,
+                "originalPrice": "120.50",
+                "purchaseUrl": "https://example.org",
+                "dishList": [{"dishName": "Soup", "quantity": 1, "token": "private"}],
+                "reservationRequired": False,
+            }
+        )
+        self.assertNotIn("private", str(item))
+        self.assertNotIn("purchaseUrl", item)
+        args = {
+            "product_id": "001",
+            "poi_id": "234",
+            "city_id": 10,
+            "center": POINT,
+            "keyword": "云南菜",
+        }
+        with patch.object(
+            server, "_dining_run", return_value={"deals": [item]}
+        ) as mock:
+            result = (
+                await self.client.call_tool("meituan_dining_deal_detail", args)
+            ).structured_content
+            self.assertEqual(result["deal"]["saving_from_list_price_cny"], "42.50")
+            self.assertNotIn("reservations", result["missing_top_level_fields"])
+            self.assertIn("blackouts", result["missing_top_level_fields"])
+            for change in ({"poi_id": "567"}, {"product_id": "1"}):
+                self.assertTrue(
+                    (
+                        await self.client.call_tool(
+                            "meituan_dining_deal_detail",
+                            args | change,
+                            raise_on_error=False,
+                        )
+                    ).is_error
+                )
+            self.assertTrue(
+                all(call.args[0] == "search" for call in mock.call_args_list)
+            )
