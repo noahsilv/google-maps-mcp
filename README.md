@@ -1,4 +1,4 @@
-# Google Maps Travel
+# Travel Maps & Dining
 
 Read-only FastMCP server for privately hosted travel tools. Use Amap, Baidu Maps and Meituan Travel for China and Google Maps elsewhere. This is a client routing preference. The server does not geofence free-text destinations.
 

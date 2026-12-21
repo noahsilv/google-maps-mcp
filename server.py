@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 # Standalone process. Even HTTP/validation error messages can contain coordinates.
 logging.disable(logging.CRITICAL)
 mcp = FastMCP(
-    "Google Maps Travel",
+    "Travel Maps & Dining",
     mask_error_details=True,
     instructions=(
         "For China use Amap maps_* tools with GCJ-02 coordinates, Baidu Maps with BD-09 for structured places and Meituan Travel for recommendations. Use Google tools outside China only. Attribute each provider separately. Do not store results or use for training. "
