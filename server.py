@@ -1340,8 +1340,75 @@ async def maps_around_search(
     radius: Text | None = None,
     strategy: Literal[0, 1] | None = None,
 ) -> dict:
-    """Amap nearby POIs at GCJ-02 longitude,latitude. Radius in meters. Strategy 1 favors ranked venues."""
+    """Amap nearby POIs at GCJ-02 longitude,latitude. Radius in meters. Strategy 1 requests 扫街榜 priority and provides no verified rank."""
     return await _amap_call("maps_around_search", locals())
+
+
+@tool
+async def maps_saojie_nearby(
+    location: Text,
+    keywords: Text = "美食",
+    radius_m: Annotated[int, Field(ge=1, le=50000)] = 3000,
+    city_pinyin: Annotated[str, Field(pattern=r"^[a-z]{2,48}$")] | None = None,
+) -> dict:
+    """Find nearby candidates with Amap 高德扫街榜 priority (strategy 1). Use GCJ-02 longitude,latitude. Optional city_pinyin like shanghai adds official board links. No verified membership or rank."""
+    try:
+        center = _amap_xy(location)
+    except ValueError:
+        raise ToolError("Use GCJ-02 longitude,latitude.") from None
+    response = await _amap_call(
+        "maps_around_search",
+        {
+            "keywords": keywords,
+            "location": center,
+            "radius": str(radius_m),
+            "strategy": 1,
+        },
+    )
+    data = response["data"]
+    require(
+        isinstance(data, dict) and isinstance(data.get("pois"), list),
+        "Amap did not return a nearby place list.",
+    )
+    places = []
+    for item in data["pois"]:
+        require(
+            isinstance(item, dict) and item.get("name"), "Unexpected Amap place format."
+        )
+        places.append(
+            {
+                k: item[k]
+                for k in ("id", "name", "address", "typecode", "photo")
+                if item.get(k)
+            }
+        )
+    links = {"directory": "https://ranks.amap.com/ranking"}
+    if city_pinyin:
+        links.update(
+            {
+                category: f"https://www.amap.com/ranking/{city_pinyin}/{category}"
+                for category in (
+                    "food",
+                    "shop",
+                    "select-food",
+                    "scenic",
+                    "hotel",
+                    "select-hotel",
+                )
+            }
+        )
+    return {
+        "source": "Amap maps_around_search",
+        "strategy": 1,
+        "location": center,
+        "radius_m": radius_m,
+        "keywords": keywords,
+        "count": len(places),
+        "candidates": places,
+        "rank_verified": False,
+        "notice": "Amap prioritizes 扫街榜 candidates. List order and inclusion do not establish a published rank or membership. Check the branch, category, area and year on Amap. Links are generated and coverage varies.",
+        "amap_board_links": links,
+    }
 
 
 @tool

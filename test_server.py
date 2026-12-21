@@ -242,12 +242,12 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 82)
+        self.assertEqual(len(tools), 83)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
             | set(AMAP)
-            | {"bus_line_lookup", "future_drive_eta"}
+            | {"bus_line_lookup", "future_drive_eta", "maps_saojie_nearby"}
             | set(BAIDU)
             | set(MEITUAN)
             | {
@@ -780,3 +780,64 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
             )
             self.assertTrue(r.is_error)
             self.assertNotIn("secret-fake-key", str(r))
+
+    async def test_saojie_priority(self):
+        os.environ["AMAP_WEB_SERVICE_KEY"] = "test-amap"
+        args = {"location": "121.437969,31.203146", "city_pinyin": "shanghai"}
+        with patch.object(server, "Client") as client:
+            remote = client.return_value.__aenter__.return_value
+            result = remote.call_tool.return_value
+            result.content = []
+            result.structured_content = {
+                "pois": [
+                    {"id": "AB1", "name": "Example", "address": "Street 1", "rank": 1}
+                ]
+            }
+            res = (
+                await self.client.call_tool("maps_saojie_nearby", args)
+            ).structured_content
+            remote.call_tool.assert_awaited_once_with(
+                "maps_around_search",
+                {
+                    "location": args["location"],
+                    "keywords": "美食",
+                    "radius": "3000",
+                    "strategy": 1,
+                },
+            )
+            self.assertEqual(
+                res["candidates"],
+                [{"id": "AB1", "name": "Example", "address": "Street 1"}],
+            )
+            self.assertFalse(res["rank_verified"])
+            self.assertEqual(
+                res["amap_board_links"]["food"],
+                "https://www.amap.com/ranking/shanghai/food",
+            )
+            result.structured_content = {"pois": []}
+            empty = (
+                await self.client.call_tool(
+                    "maps_saojie_nearby", {"location": args["location"]}
+                )
+            ).structured_content
+            self.assertEqual(empty["count"], 0)
+            self.assertNotIn("food", empty["amap_board_links"])
+            for bad in [
+                {"location": "31,121"},
+                {"location": "not,coordinates"},
+                {"city_pinyin": "a/../../b"},
+                {"radius_m": -1},
+            ]:
+                invalid = await self.client.call_tool(
+                    "maps_saojie_nearby", args | bad, raise_on_error=False
+                )
+                self.assertTrue(invalid.is_error)
+            self.assertEqual(remote.call_tool.await_count, 2)
+            result.structured_content = {"error": "rate limit"}
+            self.assertTrue(
+                (
+                    await self.client.call_tool(
+                        "maps_saojie_nearby", args, raise_on_error=False
+                    )
+                ).is_error
+            )

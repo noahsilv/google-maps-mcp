@@ -8,7 +8,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 82 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 83 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -48,10 +48,14 @@ Configure these sensitive production variables only in the authenticated Gateway
 - [Baidu Maps](https://lbsyun.baidu.com/apiconsole/key) uses BAIDU_MAPS_AK and BAIDU_MAPS_SK with server-side SN signing. Use baidu_geocode for addresses, baidu_search_places with either a city or a BD-09 center, and baidu_place_details for a returned Baidu UID. Use Baidu coordinates directly, without mixing in Google or Amap coordinates. See [search fields](https://lbsyun.baidu.com/docs/webapi/placev3/guide/webservice-placeapiV3/interfaceDocumentV2).
 - [Meituan Travel](https://developer.meituan.com/zh/v2/dev/doc) uses MEITUAN_HT_TOKEN for meituan_travel. Provide a city and a concise question. Allow up to 120 seconds. The answer is generated prose and can include app links. Attribute it to Meituan Travel. Direct Dianping review data requires separate permissions.
 
-- [Amap MCP](https://lbs.amap.com/api/mcp-server/gettingstarted) uses the sensitive AMAP_WEB_SERVICE_KEY. The 15 maps_* tools mirror the provider names for place search and details, directions, distance, geocoding, reverse geocoding, weather, IP lookup, personal maps, navigation and taxi deep links. Links open the app. No rides are ordered. Coordinates use GCJ-02 longitude,latitude.
+- [Amap MCP](https://lbs.amap.com/api/mcp-server/gettingstarted) uses the sensitive AMAP_WEB_SERVICE_KEY. The 15 original maps_* tools mirror the provider names for place search and details, directions, distance, geocoding, reverse geocoding, weather, IP lookup, personal maps, navigation and taxi deep links. Links open the app. No rides are ordered. Coordinates use GCJ-02 longitude,latitude.
 - The same key supports [bus_line_lookup](https://lbs.amap.com/api/webservice/guide/api-advanced/bus-inquiry) for scheduled terminus departures. [future_drive_eta](https://lbs.amap.com/api/webservice/guide/api-advanced/advanced-path) requires enterprise permission. Error 10012 indicates insufficient privileges. For current trips use maps_direction_driving and label the result as current.
 
 Each tool contacts only its named provider. Keep prices, ratings and IDs separate across providers. Use only with appropriate account permissions and licenses.
+
+## Amap discovery
+
+Use `maps_saojie_nearby` for nearby 高德扫街榜 leads. Pass GCJ-02 longitude,latitude from Amap, a Chinese keyword, radius_m and optional lowercase city_pinyin. It requests Amap's nearby strategy 1. Never infer board membership or rank from search order. For a published rank follow the appropriate Amap link and match the exact branch, category, district and edition year. The web preview can be incomplete. No website crawling or extra credentials are needed.
 
 ## Query catalog
 
