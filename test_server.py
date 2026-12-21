@@ -242,7 +242,7 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 75)
+        self.assertEqual(len(tools), 82)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
@@ -252,6 +252,13 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
             | set(MEITUAN)
             | {
                 "meituan_errands_search",
+                "xhs_search_notes",
+                "xhs_note_detail",
+                "xhs_note_comments",
+                "xhs_comment_replies",
+                "meituan_dining_deals",
+                "meituan_dining_location",
+                "meituan_dining_trends",
                 "meituan_errands_status",
                 "meituan_coupon_status",
                 "meituan_claim_coupons",
@@ -696,3 +703,80 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
             )
             await self.client.call_tool("meituan_errands_status", {})
             run.assert_called_with("confirm_auth")
+
+    async def test_dining(self):
+        os.environ["MEITUAN_DINING_TOKEN"] = "private-session-test"
+        self.answer = {
+            "success": True,
+            "code": 200,
+            "data": {"cityId": 10, "lat": 31.2, "lng": 121.4},
+        }
+        result = await self.client.call_tool(
+            "meituan_dining_location", {"landmark": "上海天平路"}
+        )
+        self.assertEqual(self.calls[-1].url.host, "click.meituan.com")
+        self.assertNotIn("private-session-test", str(self.calls[-1].content))
+        center = result.structured_content["center"]
+        with patch.object(server, "_dining_run", return_value={"deals": []}) as runner:
+            await self.client.call_tool(
+                "meituan_dining_deals",
+                {"keyword": "本帮菜", "city_id": 10, "center": center},
+            )
+            self.assertEqual(runner.call_args.args[0], "search")
+            self.assertEqual(runner.call_args.args[1]["token"], "private-session-test")
+            await self.client.call_tool("meituan_dining_trends", {"city_id": 10})
+            self.assertEqual(runner.call_args.args, ("trends", {"city_id": "10"}))
+            r = await self.client.call_tool(
+                "meituan_dining_deals",
+                {"keyword": "test", "city_id": 10, "center": center, "radius_km": -3},
+                raise_on_error=False,
+            )
+            self.assertTrue(r.is_error)
+            self.assertEqual(runner.call_count, 2)
+
+    async def test_xhs(self):
+        os.environ["SOCIALDATAX_API_KEY"] = "secret-fake-key"
+        with patch.object(server, "Client") as client:
+            service = client.return_value.__aenter__.return_value
+            response = service.call_tool.return_value
+            response.is_error = False
+            response.structured_content = {
+                "items": [
+                    {
+                        "author": "remove",
+                        "note_url": "https://www.xiaohongshu.com/explore/abcd?xsec_token=remove",
+                        "title": "dining",
+                    }
+                ],
+                "points": {"cost": 10},
+            }
+            for tool, params, provider in [
+                ("xhs_search_notes", {"keyword": "上海"}, "xhs_search_notes"),
+                (
+                    "xhs_note_detail",
+                    {"note_id": "abc123"},
+                    "xhs_get_note_detail_by_note_id",
+                ),
+                (
+                    "xhs_note_comments",
+                    {"note_id": "abc123"},
+                    "xhs_get_note_comments_by_note_id",
+                ),
+                (
+                    "xhs_comment_replies",
+                    {"note_id": "abc123", "comment_id": "abc456"},
+                    "xhs_get_note_sub_comments_by_comment_id",
+                ),
+            ]:
+                result = await self.client.call_tool(tool, params)
+                self.assertEqual(service.call_tool.call_args.args[0], provider)
+                self.assertNotIn("remove", str(result.structured_content))
+                self.assertEqual(
+                    result.structured_content["data"]["points"]["cost"], 10
+                )
+            response.structured_content = {"description": "secret-fake-key"}
+            r = await self.client.call_tool(
+                "xhs_note_detail", {"note_id": "abc123"}, raise_on_error=False
+            )
+            self.assertTrue(r.is_error)
+            self.assertNotIn("secret-fake-key", str(r))
