@@ -1115,3 +1115,24 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
         r = await self.client.call_tool("social_balance", {}, raise_on_error=False)
         self.assertTrue(r.is_error)
         self.assertNotIn("fake-test-key", str(r))
+
+    async def test_live_reference_forms(self):
+        self.assertEqual(
+            server._ref("wechat", "http://mp.weixin.qq.com/s?x=1"),
+            {"url": "https://mp.weixin.qq.com/s?x=1"},
+        )
+        self.assertEqual(
+            server._ref("channels", "abc/xyz+123="),
+            {"encrypted_object_id": "abc/xyz+123="},
+        )
+        r = await self.client.call_tool(
+            "social_resolve_xhs",
+            {
+                "link": "https://www.xiaohongshu.com/explore/"
+                + "a" * 24
+                + "?private=1",
+                "max_points": 0,
+            },
+        )
+        self.assertEqual(r.structured_content["note_info"]["note_id"], "a" * 24)
+        self.assertFalse(self.calls)

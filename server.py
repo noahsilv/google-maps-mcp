@@ -179,7 +179,10 @@ def tool(fn):
             "readOnlyHint": True,
             "destructiveHint": False,
             "openWorldHint": True,
-            "idempotentHint": True,
+            "idempotentHint": not (
+                fn.__name__.startswith(("xhs_", "social_"))
+                or fn.__name__ == "restaurant_research"
+            ),
         }
     )(fn)
 
@@ -2633,9 +2636,13 @@ def _ref(platform, ref, creator=False):
         else _SOCIAL_IDS[platform]
     )
     if field.endswith("url"):
+        if platform == "wechat" and ref.startswith("http://mp.weixin.qq.com/"):
+            ref = "https:" + ref[5:]
         url = urlsplit(ref)
         require(
             url.scheme == "https"
+            and url.port is None
+            and "@" not in url.netloc
             and not url.username
             and url.hostname
             in (
@@ -2647,7 +2654,13 @@ def _ref(platform, ref, creator=False):
         )
     else:
         require(
-            re.fullmatch(r"[a-zA-Z0-9_=@.+~-]+", ref), "Use the source ID, not a URL."
+            re.fullmatch(
+                r"[a-zA-Z0-9_=@.+~/\-]+"
+                if platform == "channels"
+                else r"[a-zA-Z0-9_=@.+~-]+",
+                ref,
+            ),
+            "Use the source ID, not a URL.",
         )
     return {field: ref}
 
@@ -2795,7 +2808,7 @@ async def social_trending(
 
 @tool
 async def social_resolve_xhs(link: SocialRef, max_points: SocialBudget = 10) -> dict:
-    """Resolve a public Xiaohongshu share link to note metadata. 10 points. Omit private tracking parameters."""
+    """Extract a public XHS note ID from a full URL for free or resolve a short share link for 10 points. Omit private tracking parameters."""
     u = urlsplit(link)
     require(
         u.scheme == "https"
@@ -2804,8 +2817,23 @@ async def social_resolve_xhs(link: SocialRef, max_points: SocialBudget = 10) -> 
         and not u.username,
         "Expected a public XHS share link.",
     )
+    if u.hostname in {"www.xiaohongshu.com", "xiaohongshu.com"}:
+        match = re.fullmatch(
+            r"/(?:explore|discovery/item|search_result)/([a-fA-F0-9]{24})/?", u.path
+        )
+        require(match, "Expected a public note URL or short share link.")
+        return {
+            "note_info": {
+                "note_id": match[1],
+                "note_url": "https://www.xiaohongshu.com/explore/" + match[1],
+            },
+            "source": "Parsed URL only, availability unverified",
+            "points": {"cost": 0},
+        }
     return await _social_http(
-        "xhs/share/info", {"share_text": link.split("?")[0]}, max_points
+        "xhs/share/info",
+        {"share_text": u._replace(query="", fragment="").geturl()},
+        max_points,
     )
 
 
@@ -2828,7 +2856,13 @@ async def social_transcript_submit(
     require(
         confirm_charge is True, "Confirm duration-based charges before transcription."
     )
-    require(re.fullmatch(r"[A-Za-z0-9_.=+~-]+", source_id), "Use a video ID.")
+    require(
+        re.fullmatch(
+            r"[A-Za-z0-9_.=+~/\-]+" if platform == "wechat" else r"[A-Za-z0-9_.=+~-]+",
+            source_id,
+        ),
+        "Use a video ID.",
+    )
     return await _social_http(
         "media/video-speech-text/submit", {"platform": platform, "source_id": source_id}
     )
