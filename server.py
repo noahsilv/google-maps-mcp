@@ -2,12 +2,16 @@
 
 import asyncio
 import hashlib
+import io
 import json
 import logging
 import math
 import os
 import re
-from datetime import UTC, date, datetime, timedelta
+import tempfile
+import zipfile
+from datetime import UTC, date, datetime, timedelta, timezone
+from functools import lru_cache
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Annotated, Literal
@@ -31,7 +35,7 @@ mcp = FastMCP(
         "third-party credits and source previews immediately after supported claims, "
         "linking each cited googleMapsLinks.placeUrl and retaining route and weather attribution. "
         "Use saveToMapsUrl exactly as returned. Explain failed items. Only the user can save in Maps. "
-        "Never request credentials. Calls may incur charges. Do not retry or fan out automatically. Only baidu_mark creates a share link and requires user confirmation. For targeted dining questions use meituan_restaurants, meituan_restaurant_details or meituan_compare_restaurants."
+        "Never request credentials. Calls may incur charges. Do not retry or fan out automatically. Require explicit user authorization for baidu_mark and meituan_claim_coupons. Never claim to check coupon availability. For targeted dining questions use meituan_restaurants, meituan_restaurant_details or meituan_compare_restaurants."
     ),
 )
 
@@ -1571,6 +1575,206 @@ async def future_drive_eta(
         "forecast": result,
         "note": "Predicted, not live. Allow extra time for check-in and traffic variation.",
     }
+
+
+# Only run the reviewed official bundle. Keep other provider keys out of Node.
+_ERRANDS_SHA = "81593bdf60b2b67445ef41bb6bef784a71f18ddb538f63dd248c56c21ab6dd70"
+
+
+def _personal_secret(name):
+    value = os.getenv(name, "").strip()
+    require(value, f"Configure {name} privately in production.")
+    return value
+
+
+@lru_cache(maxsize=1)
+def _errands_bundle():
+    with httpx.Client(timeout=20, trust_env=False) as client:
+        res = client.get(
+            "https://developer.meituan.com/api/v4/front/skill/download/file?id=17"
+        )
+        res.raise_for_status()
+    with zipfile.ZipFile(io.BytesIO(res.content)) as z:
+        item = z.getinfo("meituan-paotui/paotui.js")
+        require(item.file_size < 5000000, "Unexpected Errands package size.")
+        code = z.read(item)
+    require(
+        hashlib.sha256(code).hexdigest() == _ERRANDS_SHA,
+        "Errands package changed. Review the new version before use.",
+    )
+    return code
+
+
+def _errands_run(*args):
+    from nodejs_wheel import node
+
+    token = _personal_secret("MEITUAN_ERRANDS_TOKEN")
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "paotui.js"
+            script.write_bytes(_errands_bundle())
+            proc = node(
+                [str(script), *args],
+                return_completed_process=True,
+                cwd=tmp,
+                env={
+                    "HOME": tmp,
+                    "TMPDIR": tmp,
+                    "MEITUAN_PAOTUI_SOURCE_FROM": "aihub",
+                    "MCP_ACCESS_TOKEN": token,
+                },
+                capture_output=True,
+                timeout=28,
+            )
+        text = proc.stdout.decode().strip()
+        require(
+            proc.returncode == 0 and token not in text,
+            "Errands unavailable. Check Passport authorization.",
+        )
+        if args == ("confirm_auth",):
+            require("鉴权有效" in text, "Could not verify Errands authorization.")
+            return {"verified": True}
+        data = json.loads(text)
+        require(
+            data.get("status") == "ok",
+            "Errands search failed. Check Passport authorization.",
+        )
+        places = [
+            {
+                k: p[k]
+                for k in ("id", "name", "address", "lat", "lng", "distance")
+                if p.get(k) not in (None, "")
+            }
+            for p in data["pois"][:20]
+        ]
+        return {
+            "source": "Meituan Errands",
+            "coordinate_units": "millionths of a degree",
+            "places": places,
+        }
+    except ToolError:
+        raise
+    except Exception:  # noqa: BLE001 - never expose credentials or provider diagnostics
+        raise ToolError("Errands package or service unavailable.") from None
+
+
+@tool
+async def meituan_errands_status() -> dict:
+    """Check Meituan Errands Passport authentication without accessing the address book."""
+    return await asyncio.to_thread(_errands_run, "confirm_auth")
+
+
+@tool
+async def meituan_errands_search(
+    city: Text, keyword: Text, center: Point | None = None
+) -> dict:
+    """Look up public places and branches by Chinese keyword. Optional decimal coordinates bias search. No orders or reviews."""
+    require(
+        not city.startswith("-") and not keyword.startswith("-"), "Use a place name."
+    )
+    args = ["search_poi", "--keyword", keyword, "--city", city]
+    if center:
+        args.extend(["--lat", str(center.latitude), "--lng", str(center.longitude)])
+    return await asyncio.to_thread(_errands_run, *args)
+
+
+async def _coupon_request(*, claim=False):
+    token = _personal_secret("MEITUAN_COUPON_TOKEN")
+    if claim:
+        scene = _personal_secret("MEITUAN_COUPON_SCENE")
+        url = "https://media.meituan.com/fulishemini/couponActivity/aiSendCouponDistribution"
+        kwargs = {"json": {"token": token, "aiScene": scene}}
+    else:
+        url = "https://peppermall.meituan.com/eds/claw/login/token/verify"
+        kwargs = {"params": {"token": token}}
+    try:
+        async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
+            response = await client.post(
+                url,
+                **kwargs,
+                headers={
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Content-Type": "application/json",
+                    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+                },
+            )
+            response.raise_for_status()
+            data = response.json()
+        code = data["code"]
+        require(code not in (401, 20005), "Renew the coupon session privately.")
+        if not claim:
+            require(code == 0, "Could not verify the coupon session.")
+            return {"verified": True}
+        require(
+            code in (200, 1014),
+            "Claim unconfirmed. Check the Meituan app before another request.",
+        )
+        body = data.get("data") or {}
+        result = {
+            "already_claimed_today": code == 1014,
+            "coupons": [],
+            "activity": body.get("activityName"),
+        }
+        link = body.get("activityLink") or ""
+        u = urlsplit(link)
+        if (
+            u.scheme == "https"
+            and u.hostname
+            and (
+                u.hostname in ("dpurl.cn", "meituan.com")
+                or u.hostname.endswith(".meituan.com")
+            )
+            and not u.username
+        ):
+            result["activity_link"] = link
+        if code == 200:
+            for c in body.get("couponList") or []:
+                entry = {"name": c.get("couponName")}
+                for k, v in (
+                    ("couponValue", "discount_cny"),
+                    ("priceLimit", "minimum_cny"),
+                ):
+                    if c.get(k) is not None:
+                        entry[v] = int(c[k]) / 100
+                for k, v in (("couponStartTime", "start"), ("couponEndTime", "end")):
+                    if c.get(k):
+                        entry[v] = datetime.fromtimestamp(
+                            int(c[k]) / 1000, timezone(timedelta(hours=8))
+                        ).isoformat()
+                result["coupons"].append(entry)
+        require(
+            all(
+                x not in json.dumps(result, ensure_ascii=False) for x in (token, scene)
+            ),
+            "Unexpected response. Check the app.",
+        )
+        return result
+    except ToolError:
+        raise
+    except Exception:  # noqa: BLE001 - never expose credentials or provider diagnostics
+        raise ToolError(
+            "Coupon request unconfirmed. Check the app. Do not retry automatically."
+        ) from None
+
+
+@tool
+async def meituan_coupon_status() -> dict:
+    """Verify the coupon session only. Does not read wallet contents or claim coupons."""
+    return await _coupon_request()
+
+
+@mcp.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    }
+)
+async def meituan_claim_coupons(confirm_claim: bool = False) -> dict:
+    """Claim today's promotional coupons once for the linked personal account. Requires explicit user request. Never use for discovery, status, tests or retries."""
+    require(confirm_claim is True, "Explicitly request today's coupon claim first.")
+    return await _coupon_request(claim=True)
 
 
 if __name__ == "__main__":

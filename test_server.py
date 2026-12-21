@@ -242,17 +242,24 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 71)
+        self.assertEqual(len(tools), 75)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
             | set(AMAP)
             | {"bus_line_lookup", "future_drive_eta"}
             | set(BAIDU)
-            | set(MEITUAN),
+            | set(MEITUAN)
+            | {
+                "meituan_errands_search",
+                "meituan_errands_status",
+                "meituan_coupon_status",
+                "meituan_claim_coupons",
+            },
         )
         self.assertEqual(
-            [t.name for t in tools if not t.annotations.readOnlyHint], ["baidu_mark"]
+            [t.name for t in tools if not t.annotations.readOnlyHint],
+            ["baidu_mark", "meituan_claim_coupons"],
         )
         bodies = {}
         for name, (method, host, path, args) in PATHS.items():
@@ -631,3 +638,61 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
         skill = (await self.client.read_resource(uri))[0].text
         for name in MEITUAN:
             self.assertIn(name, skill)
+
+    async def test_personal(self):
+        os.environ.update(
+            MEITUAN_COUPON_TOKEN="test-token", MEITUAN_COUPON_SCENE="test-scene"
+        )
+        self.assertTrue(
+            (
+                await self.client.call_tool(
+                    "meituan_claim_coupons", {}, raise_on_error=False
+                )
+            ).is_error
+        )
+        self.assertFalse(self.calls)
+        self.answer = {"code": 0}
+        self.assertTrue(
+            (
+                await self.client.call_tool("meituan_coupon_status", {})
+            ).structured_content["verified"]
+        )
+        self.assertEqual(self.calls[-1].url.host, "peppermall.meituan.com")
+        self.answer = {
+            "code": 200,
+            "data": {
+                "couponList": [
+                    {
+                        "couponValue": 123,
+                        "priceLimit": 3000,
+                        "couponEndTime": 1800000000000,
+                        "private": "ignored",
+                    }
+                ]
+            },
+        }
+        result = (
+            await self.client.call_tool(
+                "meituan_claim_coupons", {"confirm_claim": True}
+            )
+        ).structured_content
+        self.assertEqual(self.calls[-1].url.host, "media.meituan.com")
+        self.assertEqual(result["coupons"][0]["discount_cny"], 1.23)
+        self.assertNotIn("private", str(result))
+        self.answer = {"code": 1014, "data": {"activityLink": "https://example.com"}}
+        result = (
+            await self.client.call_tool(
+                "meituan_claim_coupons", {"confirm_claim": True}
+            )
+        ).structured_content
+        self.assertTrue(result["already_claimed_today"])
+        self.assertNotIn("activity_link", result)
+        with patch.object(server, "_errands_run", return_value={"places": []}) as run:
+            await self.client.call_tool(
+                "meituan_errands_search", {"city": "北京", "keyword": "烤鸭"}
+            )
+            run.assert_called_once_with(
+                "search_poi", "--keyword", "烤鸭", "--city", "北京"
+            )
+            await self.client.call_tool("meituan_errands_status", {})
+            run.assert_called_with("confirm_auth")

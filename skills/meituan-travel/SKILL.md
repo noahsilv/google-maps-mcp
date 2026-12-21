@@ -1,6 +1,6 @@
 ---
 name: meituan-travel
-description: Use Travel Maps & Dining for Meituan restaurant searches, branch comparisons, dish and price questions, hotels, attractions, itineraries and transport in China. Returns Meituan recommendations. Direct Dianping review exports need separate access.
+description: Use Travel Maps & Dining for Meituan Errands place and address lookup, personal coupon claims (领券), coupon sign-in status, Meituan restaurant searches, branch comparisons, dish and price questions, hotels, attractions, itineraries and transport in China. Returns Meituan recommendations. Direct Dianping review exports need separate access.
 ---
 
 # Meituan Travel
@@ -28,4 +28,15 @@ Label Meituan Travel as the source. A dpurl.cn link may open a Meituan app promp
 
 Verify specific transit lines, transfers and journey times with maps_direction_transit_integrated or baidu_directions. Meituan can give inaccurate routes. Treat busy and unsupported replies as no result.
 
-Use the tools for information only. Personal errands and coupon sessions are separate. Do not create orders, book tickets, claim coupons or share private itineraries. See the [official travel guide](https://developer.meituan.com/ai-hub/skill-list/detail/12).
+Use Travel for information only. Do not create orders, book tickets or share private itineraries. See the [official travel guide](https://developer.meituan.com/ai-hub/skill-list/detail/12).
+
+## Meituan Errands and personal coupons
+
+Use the authenticated owner's private Travel Maps & Dining connector. Each service has a separate session. Never request login credentials or a verification code in chat. If a session expires, have the owner reauthorize privately.
+
+- For a branch or address, use `meituan_errands_search` with city 北京 and keyword 四季民福烤鸭店(故宫店), for example. Add an optional public center in decimal degrees. Present the returned name and street address. Divide lat and lng by 1,000,000 for decimal degrees. Keep provider IDs separate. Match branches by name and address before adding hours, menu suggestions, prices or ratings from another source. This search provides no reviews or live queue times. Use `meituan_errands_status` to diagnose authentication.
+- For a coupon login check use `meituan_coupon_status`. This cannot list wallet contents or available offers. To view saved coupons open 美团 → 我的 → 红包卡券. Tap 去使用 to check participating merchants.
+- Only when the owner explicitly requests a claim for the linked personal account (e.g. “save today's Meituan coupons to my account” or “帮我领今天的美团券”), call `meituan_claim_coupons` once with confirm_claim=true. The daily request can add several coupons directly to that account. Never claim for a search, demonstration, status check or automatic retry. Never schedule recurring claims. Keep promotion links private.
+- Report the actual coupon names, spend thresholds, discounts in CNY, China validity times and activity if supplied. Distinguish already claimed today (1014), zero new coupons and an uncertain outcome. For an uncertain result check the app before taking any further action. A campaign link alone does not prove issuance.
+
+Official guides for [Errands](https://developer.meituan.com/zh/v2/dev/aiHub/skillManage/detail/17) and [Coupons](https://developer.meituan.com/zh/v2/dev/aiHub/skillManage/detail/18).
