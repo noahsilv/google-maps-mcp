@@ -242,10 +242,25 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 84)
+        self.assertEqual(len(tools), 97)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
+            | {
+                "social_detail",
+                "social_transcript_status",
+                "restaurant_research",
+                "social_creator_profile",
+                "social_creator_posts",
+                "social_resolve_xhs",
+                "social_balance",
+                "social_search",
+                "social_transcript_submit",
+                "social_creator_search",
+                "social_trending",
+                "social_comments",
+                "social_replies",
+            }
             | set(AMAP)
             | {
                 "bus_line_lookup",
@@ -271,7 +286,7 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             [t.name for t in tools if not t.annotations.readOnlyHint],
-            ["baidu_mark", "meituan_claim_coupons"],
+            ["baidu_mark", "meituan_claim_coupons", "social_transcript_submit"],
         )
         bodies = {}
         for name, (method, host, path, args) in PATHS.items():
@@ -962,3 +977,141 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await run()).is_error)
             self.code = 403
             self.assertTrue((await run()).is_error)
+
+    async def test_social_routes(self):
+        os.environ["SOCIALDATAX_API_KEY"] = "fake-test-key"
+        self.answer = {
+            "items": [
+                {
+                    "is_ad": True,
+                    "title": "品牌合作",
+                    "author": {"name": "sample"},
+                    "ip_location": "hidden",
+                }
+            ],
+            "points": {"cost": 10},
+        }
+        for p, routes in server._SOCIAL_ROUTES.items():
+            ref = {
+                "wechat": "https://mp.weixin.qq.com/s/ab",
+                "zhihu": "https://www.zhihu.com/question/1",
+            }.get(p, "123")
+            creator = "https://www.zhihu.com/people/test" if p == "zhihu" else "creator"
+            for op, path in routes.items():
+                name, args = {
+                    "search": ("search", {"keyword": "茶"}),
+                    "detail": ("detail", {"reference": ref}),
+                    "comments": (
+                        "comments",
+                        {"reference": ref, "object_nonce_id": "nonce"},
+                    ),
+                    "replies": (
+                        "replies",
+                        {
+                            "reference": ref,
+                            "object_nonce_id": "nonce",
+                            "comment_object_type": 1,
+                            "comment_id": "222",
+                        },
+                    ),
+                    "profile": ("creator_profile", {"reference": creator}),
+                    "posts": ("creator_posts", {"reference": creator}),
+                    "creators": ("creator_search", {"keyword": "茶"}),
+                    "hot": ("trending", {}),
+                }[op]
+                response = await self.client.call_tool(
+                    "social_" + name, {"platform": p, **args}
+                )
+                req = self.calls[-1]
+                self.assertEqual(req.url.path, "/socialdatax/api/v1/" + path)
+                self.assertEqual(req.url.host, "mcp.socialdatax.com")
+                self.assertEqual(req.headers["Authorization"], "Bearer fake-test-key")
+                data = response.structured_content["data"]["items"][0]
+                self.assertNotIn("ip_location", data)
+                if op in ("comments", "replies"):
+                    self.assertNotIn("author", data)
+                if op == "search":
+                    self.assertEqual(
+                        data["promotion_signals"]["provider_flags"], ["is_ad"]
+                    )
+        self.assertEqual(len(self.calls), 62)
+
+    async def test_social_controls(self):
+        os.environ["SOCIALDATAX_API_KEY"] = "fake-test-key"
+        batch = {
+            "city": "上海",
+            "city_pinyin": "shanghai",
+            "branch": "面馆",
+            "platforms": ["xhs", "douyin"],
+        }
+        for name, args in [
+            ("social_search", {"platform": "xhs", "keyword": "茶", "max_points": 9}),
+            ("social_comments", {"platform": "channels", "reference": "123"}),
+            (
+                "social_detail",
+                {"platform": "wechat", "reference": "https://example.org/"},
+            ),
+            ("social_resolve_xhs", {"link": "https://example.org/"}),
+            ("social_transcript_submit", {"platform": "douyin", "source_id": "123"}),
+            ("restaurant_research", batch),
+            (
+                "restaurant_research",
+                batch | {"platforms": ["xhs", "xhs"], "max_points": 20},
+            ),
+        ]:
+            self.assertTrue(
+                (await self.client.call_tool(name, args, raise_on_error=False)).is_error
+            )
+        self.assertFalse(self.calls)
+        self.answer = {"balance": 109}
+        self.assertEqual(
+            (await self.client.call_tool("social_balance", {})).structured_content[
+                "standard_calls"
+            ],
+            10,
+        )
+        self.assertEqual(self.calls[-1].method, "GET")
+        self.answer = {"share_user_info": "private", "note_info": {"note_id": "abc"}}
+        r = await self.client.call_tool(
+            "social_resolve_xhs", {"link": "https://xhslink.com/a?private=1"}
+        )
+        self.assertNotIn(
+            "private", str(r.structured_content) + str(self.calls[-1].content)
+        )
+        self.answer = {"job_id": "tr_123", "status": "pending"}
+        await self.client.call_tool(
+            "social_transcript_submit",
+            {"platform": "douyin", "source_id": "123", "confirm_charge": True},
+        )
+        await self.client.call_tool("social_transcript_status", {"job_id": "tr_123"})
+        self.assertTrue(self.calls[-1].url.path.endswith("/get"))
+        self.answer = {"balance": 10}
+        self.assertTrue(
+            (
+                await self.client.call_tool(
+                    "restaurant_research",
+                    batch | {"max_points": 20},
+                    raise_on_error=False,
+                )
+            ).is_error
+        )
+        self.answer = {"balance": 25, "items": [{"title": "sample"}]}
+        with (
+            patch.object(
+                server,
+                "meituan_restaurant_details",
+                side_effect=server.ToolError("unavailable"),
+            ),
+            patch.object(server, "maps_saojie_board", return_value={"board": "test"}),
+        ):
+            r = await self.client.call_tool(
+                "restaurant_research", batch | {"max_points": 20}
+            )
+            self.assertTrue(r.structured_content["sources"]["meituan"]["unavailable"])
+            self.assertEqual(
+                r.structured_content["sources"]["xhs"]["items"][0]["title"], "sample"
+            )
+        self.answer = {"error": "fake-test-key"}
+        r = await self.client.call_tool("social_balance", {}, raise_on_error=False)
+        self.assertTrue(r.is_error)
+        self.assertNotIn("fake-test-key", str(r))

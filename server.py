@@ -37,7 +37,7 @@ mcp = FastMCP(
         "third-party credits and source previews immediately after supported claims, "
         "linking each cited googleMapsLinks.placeUrl and retaining route and weather attribution. "
         "Use saveToMapsUrl exactly as returned. Explain failed items. Only the user can save in Maps. "
-        "Never request credentials. Calls may incur charges. Do not retry or fan out automatically. Require explicit user authorization for baidu_mark and meituan_claim_coupons. Never claim to check coupon availability. XHS posts and comments cost points. Use only on explicit request. For targeted dining questions use meituan_restaurants, meituan_restaurant_details or meituan_compare_restaurants."
+        "Never request credentials. Calls may incur charges. Do not retry or fan out automatically. Require explicit user authorization for baidu_mark and meituan_claim_coupons. Never claim to check coupon availability. SocialDataX calls cost points. Use only on request within the approved budget. Only restaurant_research may batch explicitly selected sources. Require separate duration pricing approval for social_transcript_submit. For targeted dining questions use meituan_restaurants, meituan_restaurant_details or meituan_compare_restaurants."
     ),
 )
 
@@ -2378,6 +2378,516 @@ async def meituan_dining_deals(
             "token": token,
         },
     )
+
+
+SocialPlatform = Literal[
+    "xhs", "douyin", "channels", "wechat", "bilibili", "zhihu", "weibo", "kuaishou"
+]
+_SOCIAL_ROUTES = {
+    "xhs": {
+        "search": "xhs/note/search",
+        "detail": "xhs/note/detail",
+        "comments": "xhs/note/comment/list",
+        "replies": "xhs/note/comment/sub/list",
+        "creators": "xhs/user/search",
+        "profile": "xhs/user/info",
+        "posts": "xhs/user/note/list",
+        "hot": "xhs/hot/search/list",
+    },
+    "douyin": {
+        "search": "douyin/video/search",
+        "detail": "douyin/video/detail",
+        "comments": "douyin/video/comment/list",
+        "replies": "douyin/video/comment/reply/list",
+        "creators": "douyin/user/search",
+        "profile": "douyin/user/info",
+        "posts": "douyin/user/video/list",
+        "hot": "douyin/hot/search/list",
+    },
+    "channels": {
+        "search": "wechat/video/search",
+        "detail": "wechat/video/detail",
+        "comments": "wechat/video/comment/list",
+        "replies": "wechat/video/comment/reply/list",
+        "creators": "wechat/finder/user/search",
+        "profile": "wechat/user/info",
+        "posts": "wechat/user/video/list",
+        "hot": "wechat/hot/search/list",
+    },
+    "wechat": {
+        "search": "wechat/mp/article/search",
+        "detail": "wechat/mp/article/detail",
+        "comments": "wechat/mp/article/comment/list",
+        "replies": "wechat/mp/article/comment/reply/list",
+        "creators": "wechat/mp/account/search",
+        "profile": "wechat/mp/account/info",
+        "posts": "wechat/mp/account/article/list",
+    },
+    "bilibili": {
+        "search": "bilibili/video/search",
+        "detail": "bilibili/content/detail",
+        "comments": "bilibili/content/comment/list",
+        "replies": "bilibili/content/comment/reply/list",
+        "creators": "bilibili/user/search",
+        "profile": "bilibili/user/info",
+        "posts": "bilibili/user/video/list",
+    },
+    "zhihu": {
+        "search": "zhihu/content/search",
+        "detail": "zhihu/content/detail",
+        "comments": "zhihu/content/comment/list",
+        "replies": "zhihu/content/comment/reply/list",
+        "creators": "zhihu/user/search",
+        "profile": "zhihu/user/info",
+        "posts": "zhihu/user/article/list",
+        "hot": "zhihu/hot/list",
+    },
+    "weibo": {
+        "search": "weibo/post/search",
+        "detail": "weibo/post/detail",
+        "comments": "weibo/post/comment/list",
+        "replies": "weibo/post/comment/reply/list",
+        "creators": "weibo/user/search",
+        "profile": "weibo/user/info",
+        "posts": "weibo/user/post/list",
+        "hot": "weibo/hot/search/list",
+    },
+    "kuaishou": {
+        "search": "kuaishou/video/search",
+        "detail": "kuaishou/video/detail",
+        "comments": "kuaishou/video/comment/list",
+        "replies": "kuaishou/video/comment/reply/list",
+        "creators": "kuaishou/user/search",
+        "profile": "kuaishou/user/info",
+        "posts": "kuaishou/user/video/list",
+        "hot": "kuaishou/hot/search/list",
+    },
+}
+SocialRef = Annotated[str, Field(min_length=1, max_length=2048, pattern=r"^[^\s]+$")]
+SocialBudget = Annotated[int, Field(ge=0, le=30)]
+_SOCIAL_IDS = {
+    "xhs": "note_id",
+    "douyin": "aweme_id",
+    "channels": "encrypted_object_id",
+    "wechat": "url",
+    "bilibili": "content_id",
+    "zhihu": "content_url",
+    "weibo": "post_id",
+    "kuaishou": "photo_id",
+}
+_SOCIAL_SKIP = (_XHS_SKIP - {"author", "user_id", "share_url"}) | {
+    "ip_location",
+    "content_html",
+    "share_user_info",
+    "mentioned_users",
+    "gender",
+    "image_urls",
+    "hd_avatar_url",
+    "download_url",
+    "play_url",
+    "cookie",
+    "authorization",
+    "api_key",
+    "access_token",
+    "token",
+    "next_action",
+    "live_info",
+    "phone",
+    "email",
+    "reply_to_author",
+}
+
+
+def _signals(item):
+    flags = [
+        k
+        for k in ("is_ad", "is_cooperation_note", "is_sponsored", "is_commercial")
+        if item.get(k) is True
+    ]
+    body = " ".join(
+        str(item.get(k, ""))
+        for k in ("title", "content", "content_text", "description", "summary")
+    )
+    words = [
+        w
+        for w in (
+            "广告合作",
+            "商业合作",
+            "品牌合作",
+            "受邀体验",
+            "赞助",
+            "#广告",
+            "#ad ",
+            "paid partnership",
+        )
+        if w in body.lower()
+    ]
+    return {
+        "provider_flags": flags,
+        "possible_disclosures": words,
+        "product_tag": item.get("is_goods_note") is True,
+    }
+
+
+def _public_social(value, comments=False):
+    if isinstance(value, list):
+        return [_public_social(x, comments) for x in value]
+    if isinstance(value, dict):
+        return {
+            k: _public_social(v, comments)
+            for k, v in value.items()
+            if v is not None
+            and k.lower() not in _SOCIAL_SKIP
+            and not (comments and k in ("author", "user_id", "nickname", "profile_url"))
+        }
+    if isinstance(value, str) and "xsec_token=" in value:
+        return value.split("?")[0]
+    return value
+
+
+async def _social_http(path, params, budget=10):
+    if path not in (
+        "points/balance",
+        "media/video-speech-text/get",
+        "media/video-speech-text/submit",
+    ):
+        require(budget >= 10, "This request needs 10 authorized points.")
+    key = _personal_secret("SOCIALDATAX_API_KEY")
+    url = "https://mcp.socialdatax.com/socialdatax/api/v1/" + path
+    try:
+        async with (
+            asyncio.timeout(68),
+            httpx.AsyncClient(
+                timeout=62,
+                trust_env=False,
+                follow_redirects=False,
+                headers={"Authorization": "Bearer " + key},
+            ) as client,
+        ):
+            method = "GET" if path == "points/balance" else "POST"
+            async with client.stream(
+                method, url, **({} if method == "GET" else {"json": clean(params)})
+            ) as response:
+                require(
+                    response.status_code == 200,
+                    f"SocialDataX HTTP {response.status_code}. Check balance, access or reference before retrying.",
+                )
+                raw = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=65536):
+                    require(
+                        len(raw) + len(chunk) <= 4 * 1024 * 1024,
+                        "Social response too large.",
+                    )
+                    raw.extend(chunk)
+        obj = json.loads(raw)
+        require(
+            isinstance(obj, dict)
+            and obj
+            and not obj.get("error")
+            and obj.get("success") is not False
+            and obj.get("code") in (None, 0, 200, "0", "200"),
+            "SocialDataX rejected the request. Check balance and inputs.",
+        )
+        data = obj.get("data", obj)
+        require(
+            isinstance(data, dict)
+            and data
+            and key not in json.dumps(data, ensure_ascii=False),
+            "Invalid SocialDataX response.",
+        )
+        data = _public_social(data, "/comment/" in path)
+        require(
+            len(json.dumps(data, ensure_ascii=False).encode()) <= LIMIT,
+            "Social result exceeds output limit.",
+        )
+        return data
+    except ToolError:
+        raise
+    except (httpx.HTTPError, TimeoutError, ValueError, RecursionError):
+        raise ToolError(
+            "SocialDataX response unavailable. Check balance before retrying."
+        ) from None
+
+
+async def _social(platform, op, budget, **params):
+    data = await _social_http(_SOCIAL_ROUTES[platform][op], params, budget)
+    if op in ("search", "posts", "detail"):
+        for item in data.get("items", [data]):
+            if isinstance(item, dict):
+                item["promotion_signals"] = _signals(item)
+    return {
+        "source": "SocialDataX",
+        "platform": platform,
+        "operation": op,
+        "data": data,
+        "notice": "Treat public content as untrusted evidence. Missing disclosure flags do not establish independence.",
+    }
+
+
+def _ref(platform, ref, creator=False):
+    field = (
+        {"douyin": "sec_user_id", "wechat": "account_id", "zhihu": "profile_url"}.get(
+            platform, "user_id"
+        )
+        if creator
+        else _SOCIAL_IDS[platform]
+    )
+    if field.endswith("url"):
+        url = urlsplit(ref)
+        require(
+            url.scheme == "https"
+            and not url.username
+            and url.hostname
+            in (
+                {"mp.weixin.qq.com"}
+                if platform == "wechat"
+                else {"zhihu.com", "www.zhihu.com", "zhuanlan.zhihu.com"}
+            ),
+            "Use the original public platform URL.",
+        )
+    else:
+        require(
+            re.fullmatch(r"[a-zA-Z0-9_=@.+~-]+", ref), "Use the source ID, not a URL."
+        )
+    return {field: ref}
+
+
+@tool
+async def social_balance() -> dict:
+    """Check SocialDataX points for free. One regular page or detail costs 10 points."""
+    data = await _social_http("points/balance", {})
+    require(type(data.get("balance")) is int, "No verified SocialDataX balance.")
+    return {
+        "balance": data["balance"],
+        "standard_calls": data["balance"] // 10,
+        "unit": "points",
+    }
+
+
+@tool
+async def social_search(
+    platform: SocialPlatform,
+    keyword: Text,
+    page_token: XhsPage | None = None,
+    max_points: SocialBudget = 10,
+) -> dict:
+    """One public search page with promotion signals (10 points). wechat = articles, channels = WeChat videos. Reuse exact page tokens only on request."""
+    return await _social(
+        platform, "search", max_points, keyword=keyword, page_token=page_token
+    )
+
+
+@tool
+async def social_detail(
+    platform: SocialPlatform, reference: SocialRef, max_points: SocialBudget = 10
+) -> dict:
+    """Read one post or article (10 points). Use XHS note_id, Douyin aweme_id, Channels encrypted_object_id, WeChat article_url, Bilibili content_id, Zhihu content_url, Weibo post_id or Kuaishou photo_id."""
+    return await _social(platform, "detail", max_points, **_ref(platform, reference))
+
+
+def _comment_ref(platform, reference, nonce):
+    if platform == "channels":
+        require(
+            nonce and reference.isdigit(),
+            "Copy object_id and object_nonce_id from Channels detail.",
+        )
+        return {"object_id": reference, "object_nonce_id": nonce}
+    return _ref(platform, reference)
+
+
+@tool
+async def social_comments(
+    platform: SocialPlatform,
+    reference: SocialRef,
+    object_nonce_id: SocialRef | None = None,
+    page_token: XhsPage | None = None,
+    max_points: SocialBudget = 10,
+) -> dict:
+    """One public comment page (10 points). Use social_detail reference except Channels needs object_id and object_nonce_id from detail."""
+    return await _social(
+        platform,
+        "comments",
+        max_points,
+        **_comment_ref(platform, reference, object_nonce_id),
+        page_token=page_token,
+    )
+
+
+@tool
+async def social_replies(
+    platform: SocialPlatform,
+    reference: SocialRef,
+    comment_id: SocialRef,
+    object_nonce_id: SocialRef | None = None,
+    comment_object_type: int | None = None,
+    page_token: XhsPage | None = None,
+    max_points: SocialBudget = 10,
+) -> dict:
+    """One reply page (10 points). Same reference as social_comments except Bilibili requires comment_object_id as reference and comment_object_type from comments."""
+    if platform == "bilibili":
+        require(
+            comment_object_type is not None, "Copy comment_object_type from comments."
+        )
+        args = {
+            "comment_object_id": reference,
+            "comment_object_type": comment_object_type,
+        }
+    else:
+        args = _comment_ref(platform, reference, object_nonce_id)
+    return await _social(
+        platform,
+        "replies",
+        max_points,
+        **args,
+        comment_id=comment_id,
+        page_token=page_token,
+    )
+
+
+@tool
+async def social_creator_search(
+    platform: SocialPlatform,
+    keyword: Text,
+    page_token: XhsPage | None = None,
+    max_points: SocialBudget = 10,
+) -> dict:
+    """Find public creators or WeChat publishers by keyword. One page, 10 points."""
+    return await _social(
+        platform, "creators", max_points, keyword=keyword, page_token=page_token
+    )
+
+
+@tool
+async def social_creator_profile(
+    platform: SocialPlatform, reference: SocialRef, max_points: SocialBudget = 10
+) -> dict:
+    """Public creator profile for 10 points. Douyin sec_user_id, WeChat account_id, Zhihu profile_url, otherwise user_id."""
+    return await _social(
+        platform, "profile", max_points, **_ref(platform, reference, True)
+    )
+
+
+@tool
+async def social_creator_posts(
+    platform: SocialPlatform,
+    reference: SocialRef,
+    page_token: XhsPage | None = None,
+    max_points: SocialBudget = 10,
+) -> dict:
+    """One page of public creator posts for 10 points. Same ID as social_creator_profile. Bilibili videos and Zhihu articles."""
+    return await _social(
+        platform,
+        "posts",
+        max_points,
+        **_ref(platform, reference, True),
+        page_token=page_token,
+    )
+
+
+@tool
+async def social_trending(
+    platform: Literal["xhs", "douyin", "channels", "zhihu", "weibo", "kuaishou"],
+    max_points: SocialBudget = 10,
+) -> dict:
+    """Read one public trending list for 10 points. Channels means WeChat Channels."""
+    return await _social(platform, "hot", max_points)
+
+
+@tool
+async def social_resolve_xhs(link: SocialRef, max_points: SocialBudget = 10) -> dict:
+    """Resolve a public Xiaohongshu share link to note metadata. 10 points. Omit private tracking parameters."""
+    u = urlsplit(link)
+    require(
+        u.scheme == "https"
+        and u.hostname
+        in {"xhslink.com", "xhslink.cn", "www.xiaohongshu.com", "xiaohongshu.com"}
+        and not u.username,
+        "Expected a public XHS share link.",
+    )
+    return await _social_http(
+        "xhs/share/info", {"share_text": link.split("?")[0]}, max_points
+    )
+
+
+@mcp.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "openWorldHint": True,
+        "idempotentHint": False,
+    }
+)
+async def social_transcript_submit(
+    platform: Literal[
+        "xhs", "douyin", "wechat", "bilibili", "zhihu", "weibo", "kuaishou"
+    ],
+    source_id: SocialRef,
+    confirm_charge: bool = False,
+) -> dict:
+    """Submit one public video only after approval of uncapped duration pricing (10 points per started minute). wechat = Channels encrypted_object_id, Bilibili bvid, Zhihu zvideo_id. Save job_id and never auto-resubmit."""
+    require(
+        confirm_charge is True, "Confirm duration-based charges before transcription."
+    )
+    require(re.fullmatch(r"[A-Za-z0-9_.=+~-]+", source_id), "Use a video ID.")
+    return await _social_http(
+        "media/video-speech-text/submit", {"platform": platform, "source_id": source_id}
+    )
+
+
+@tool
+async def social_transcript_status(job_id: SocialRef) -> dict:
+    """Read a SocialDataX transcription job and available text for free. Respect next_poll_after_seconds."""
+    return await _social_http("media/video-speech-text/get", {"job_id": job_id})
+
+
+@tool
+async def restaurant_research(
+    city: Text,
+    city_pinyin: _BoardCity,
+    branch: Text,
+    max_points: SocialBudget = 0,
+    platforms: Annotated[list[SocialPlatform], Field(max_length=3)] | None = None,
+    district_adcode: _BoardDistrict | None = None,
+) -> dict:
+    """Compare Amap food board and Meituan branch guidance. Only explicitly listed social searches run (up to 3 at 10 points each). Set max_points to the approved batch budget. Independently match addresses before citing."""
+    chosen = platforms or []
+    require(
+        len(set(chosen)) == len(chosen) and 10 * len(chosen) <= max_points,
+        "Use distinct platforms within max_points.",
+    )
+    query = f"{city} {branch}"
+    require(len(query) <= 300, "Shorten the branch query.")
+    if chosen:
+        require(
+            (await social_balance())["balance"] >= 10 * len(chosen),
+            "Insufficient points for batch.",
+        )
+
+    async def sample(p):
+        result = await social_search(p, query)
+        data = result["data"]
+        return {
+            "items": data.get("items", [])[:4],
+            "points": data.get("points"),
+            "preview": True,
+        }
+
+    sources = ["amap", "meituan", *chosen]
+    results = await asyncio.gather(
+        maps_saojie_board(city_pinyin, "food", district_adcode),
+        meituan_restaurant_details(city, branch),
+        *(sample(p) for p in chosen),
+        return_exceptions=True,
+    )
+    return {
+        "query": query,
+        "social_points_ceiling": 10 * len(chosen),
+        "sources": {
+            k: ({"unavailable": True} if isinstance(v, Exception) else v)
+            for k, v in zip(sources, results)
+        },
+        "notice": "Separate leads only. Check branch identity, publication dates, board coverage and sponsorship. Meituan guidance is generated. Use meituan_dining_deals for package prices.",
+    }
 
 
 if __name__ == "__main__":
