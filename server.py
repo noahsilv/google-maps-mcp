@@ -12,6 +12,8 @@ import tempfile
 import zipfile
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import lru_cache
+from html import unescape
+from html.parser import HTMLParser
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Annotated, Literal
@@ -1342,6 +1344,233 @@ async def maps_around_search(
 ) -> dict:
     """Amap nearby POIs at GCJ-02 longitude,latitude. Radius in meters. Strategy 1 requests 扫街榜 priority and provides no verified rank."""
     return await _amap_call("maps_around_search", locals())
+
+
+_BoardCategory = Literal[
+    "food", "shop", "select-food", "hotel", "select-hotel", "scenic"
+]
+_BoardCity = Annotated[str, Field(pattern=r"^[a-z]{2,48}$")]
+_BoardDistrict = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
+
+
+def _board_url(city, category, district):
+    path = f"https://www.amap.com/ranking/{city}/{category}"
+    return path + (f"/{district}" if district else "")
+
+
+def _board_list(data, city, category, district):
+    require(
+        isinstance(data, dict) and data.get("@type") == "ItemList",
+        "Expected an Amap ItemList.",
+    )
+    url = _board_url(city, category, district)
+    allowed = {url}
+    if category == "food" and not district:
+        allowed.add(f"https://www.amap.com/ranking/{city}")
+    require(
+        data.get("url") in allowed,
+        "The published board URL does not match the requested city, category or district.",
+    )
+    title = data.get("name")
+    require(isinstance(title, str) and 0 < len(title) <= 150, "Missing board title.")
+    rows = data.get("itemListElement")
+    require(
+        isinstance(rows, list) and 1 <= len(rows) <= 200,
+        "No usable public list entries.",
+    )
+    result = []
+    seen = set()
+    for row in rows:
+        require(
+            isinstance(row, dict) and row.get("@type") == "ListItem",
+            "Invalid board entry.",
+        )
+        pos = row.get("position")
+        require(
+            type(pos) is int and 0 < pos <= 100000 and pos not in seen,
+            "Missing or duplicated list position.",
+        )
+        seen.add(pos)
+        place = row.get("item")
+        require(
+            isinstance(place, dict) and place.get("@type") == "Place",
+            "Expected a place entry.",
+        )
+        name = place.get("name")
+        require(
+            isinstance(name, str) and 0 < len(name.strip()) <= 300,
+            "Missing place name.",
+        )
+        entry = {"position": pos, "name": unescape(name).strip()}
+        address = place.get("address")
+        if isinstance(address, str) and address.strip():
+            entry["address"] = unescape(address)[:300]
+        result.append(entry)
+    year = re.search(r"20[0-9]{2}", title)
+    return {
+        "board": unescape(title),
+        "edition_year": int(year[0]) if year else None,
+        "url": data["url"],
+        "city": city,
+        "category": category,
+        "district": district,
+        "published_count": len(rows),
+        "entries": sorted(result, key=lambda r: r["position"]),
+    }
+
+
+class _AmapBoardPage(HTMLParser):
+    """Only parse public structured lists and matching visible shop cards."""
+
+    def __init__(self):
+        super().__init__()
+        self.lists = []
+        self.text = []
+        self.script = False
+        self.card = None
+        self.cards = {}
+        self.field = None
+        self.area = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        classes = (a.get("class") or "").split()
+        if tag == "script":
+            self.script = "ld" if a.get("type") == "application/ld+json" else "skip"
+        elif tag == "a" and "adcode-filter-tab" in classes and "active" in classes:
+            self.area = a.get("data-adcode")
+        elif tag == "a" and "poi-card" in classes:
+            link = re.fullmatch(r"/place/([A-Za-z0-9_-]{5,60})", a.get("href") or "")
+            self.card = {"poi_id": link[1]} if link else {}
+        elif self.card is not None:
+            if "poi-name" in classes:
+                self.field = "name"
+            elif "detail-text" in classes:
+                self.field = "detail"
+
+    def handle_data(self, chunk):
+        if self.script == "ld":
+            try:
+                item = json.loads(chunk)
+            except ValueError:
+                return
+            if isinstance(item, dict) and item.get("@type") == "ItemList":
+                self.lists.append(item)
+        elif not self.script and chunk.strip():
+            text = chunk.strip()
+            self.text.append(text)
+            if self.card is not None:
+                if self.field == "name":
+                    self.card["name"] = text
+                if self.field == "detail" and re.fullmatch(
+                    r"全年综合分\s*[0-9.]+", text
+                ):
+                    self.card["annual_score"] = text.removeprefix("全年综合分").strip()
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.script = False
+        if tag in ("div", "span"):
+            self.field = None
+        if tag == "a" and self.card is not None:
+            name = self.card.pop("name", None)
+            if name:
+                self.cards[name] = self.card if name not in self.cards else {}
+            self.card = None
+
+
+def _read_board(page, city, category, district):
+    doc = _AmapBoardPage()
+    doc.feed(page)
+    doc.close()
+    require(
+        len(doc.lists) == 1, "No unambiguous published list. Check the board in Amap."
+    )
+    require(doc.area in (None, district or "all"), "Amap displayed a different area.")
+    result = _board_list(doc.lists[0], city, category, district)
+    for row in result["entries"]:
+        row.update(doc.cards.get(row["name"], {}))
+    match = re.search(
+        r"本榜单共有([0-9]+)个地点，当前仅展示前([0-9]+)个", "".join(doc.text)
+    )
+    if match:
+        require(
+            int(match[2]) == result["published_count"]
+            and int(match[1]) >= int(match[2]),
+            "Inconsistent published list size.",
+        )
+        result["board_total"] = int(match[1])
+        result["partial"] = int(match[1]) > int(match[2])
+    return result
+
+
+async def _fetch_board(city, category, district):
+    url = _board_url(city, category, district)
+    try:
+        async with (
+            httpx.AsyncClient(
+                timeout=16, trust_env=False, follow_redirects=False
+            ) as client,
+            client.stream(
+                "GET",
+                url,
+                headers={
+                    "Accept": "text/html",
+                    "User-Agent": "TravelMapsDining/1.0 (private board reader)",
+                },
+            ) as res,
+        ):
+            require(
+                res.status_code == 200
+                and "text/html" in res.headers.get("content-type", ""),
+                "Amap did not serve the requested public board. Open it manually.",
+            )
+            buf = bytearray()
+            async for block in res.aiter_bytes(chunk_size=65536):
+                require(
+                    len(buf) + len(block) <= 2 * 1024 * 1024, "Unexpected board size."
+                )
+                buf.extend(block)
+        return _read_board(buf.decode("utf-8"), city, category, district)
+    except (httpx.HTTPError, ValueError, RecursionError):
+        raise ToolError(
+            "Amap page unavailable or unrecognized. No rankings inferred."
+        ) from None
+
+
+@tool
+async def maps_saojie_board(
+    city_pinyin: _BoardCity,
+    category: _BoardCategory = "food",
+    district_adcode: _BoardDistrict | None = None,
+    limit: Annotated[int, Field(ge=1, le=100)] = 20,
+    supplied_itemlist: Annotated[str, Field(min_length=2, max_length=100000)]
+    | None = None,
+) -> dict:
+    """Read published 高德扫街榜 list positions from an authorized Amap board or a supplied public ItemList JSON string. Use lowercase city pinyin and optional six-digit district. Check year and coverage. Never infer rank from nearby results."""
+    url = _board_url(city_pinyin, category, district_adcode)
+    if supplied_itemlist is not None:
+        try:
+            data = json.loads(supplied_itemlist)
+        except (ValueError, RecursionError):
+            raise ToolError("Supply a valid JSON-LD ItemList object.") from None
+        board = _board_list(data, city_pinyin, category, district_adcode)
+        board["source"] = "Supplied ItemList, not independently verified"
+    elif os.getenv("AMAP_BOARD_WEB_AUTHORIZED") == "1":
+        board = await _fetch_board(city_pinyin, category, district_adcode)
+        board["source"] = "Amap public ranking page"
+    else:
+        return {
+            "url": url,
+            "status": "authorization_required",
+            "notice": "Automated retrieval is disabled. Open this board on Amap or provide an authorized ItemList. No rank has been verified.",
+        }
+    board["entries"] = board["entries"][:limit]
+    board["returned_count"] = len(board["entries"])
+    board["notice"] = (
+        "Positions apply only to this board and edition. The public preview may omit other entries."
+    )
+    return board
 
 
 @tool

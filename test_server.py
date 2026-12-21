@@ -242,12 +242,17 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 83)
+        self.assertEqual(len(tools), 84)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
             | set(AMAP)
-            | {"bus_line_lookup", "future_drive_eta", "maps_saojie_nearby"}
+            | {
+                "bus_line_lookup",
+                "future_drive_eta",
+                "maps_saojie_nearby",
+                "maps_saojie_board",
+            }
             | set(BAIDU)
             | set(MEITUAN)
             | {
@@ -841,3 +846,110 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
                     )
                 ).is_error
             )
+
+    async def test_board_import_and_scope(self):
+        def item(pos):
+            return {
+                "@type": "ListItem",
+                "position": pos,
+                "item": {"@type": "Place", "name": f"Test {pos}"},
+            }
+
+        board = {
+            "@type": "ItemList",
+            "name": "测试市2025榜",
+            "url": "https://www.amap.com/ranking/test/food",
+            "itemListElement": [item(5), item(2)],
+        }
+
+        async def run(**kwargs):
+            return await self.client.call_tool(
+                "maps_saojie_board",
+                {"city_pinyin": "test"} | kwargs,
+                raise_on_error=False,
+            )
+
+        disabled = await run()
+        self.assertEqual(
+            disabled.structured_content["status"], "authorization_required"
+        )
+        supplied = await run(supplied_itemlist=json.dumps(board), limit=1)
+        self.assertEqual(
+            supplied.structured_content["entries"], [{"position": 2, "name": "Test 2"}]
+        )
+        self.assertEqual(supplied.structured_content["published_count"], 2)
+        self.assertEqual(supplied.structured_content["edition_year"], 2025)
+        for bad in [
+            {"url": "https://www.amap.com/ranking/shenzhen/food"},
+            {"itemListElement": [item(1), item(1)]},
+            {"itemListElement": [item(None)]},
+            {"itemListElement": []},
+        ]:
+            self.assertTrue(
+                (await run(supplied_itemlist=json.dumps(board | bad))).is_error
+            )
+        self.assertTrue(
+            (
+                await run(district_adcode="440303", supplied_itemlist=json.dumps(board))
+            ).is_error
+        )
+        self.assertFalse(self.calls)
+
+    async def test_board_public_preview(self):
+        os.environ["AMAP_BOARD_WEB_AUTHORIZED"] = "1"
+        title = "Test 2025"
+        url = "https://www.amap.com/ranking/test/food/440303"
+        board = {
+            "@type": "ItemList",
+            "name": title,
+            "url": url,
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": 3,
+                    "item": {"@type": "Place", "name": "Tea &amp; Co"},
+                }
+            ],
+        }
+        html = (
+            '<script type="application/ld+json">'
+            + json.dumps(board)
+            + '</script><a href="/place/ABCDE" class="poi-card"><div class="poi-name">Tea &amp; Co</div><span class="detail-text">全年综合分4.5</span></a>本榜单共有 <strong>12</strong> 个地点，当前仅展示前 <strong>1</strong> 个'
+        )
+
+        async def mock(transport, request):
+            self.calls.append(request)
+            return httpx.Response(self.code, html=html, request=request)
+
+        with patch.object(httpx.AsyncHTTPTransport, "handle_async_request", mock):
+
+            async def run(**kwargs):
+                return await self.client.call_tool(
+                    "maps_saojie_board",
+                    {"city_pinyin": "test", "district_adcode": "440303"} | kwargs,
+                    raise_on_error=False,
+                )
+
+            r = (await run()).structured_content
+            self.assertEqual(
+                r["entries"],
+                [
+                    {
+                        "position": 3,
+                        "name": "Tea & Co",
+                        "annual_score": "4.5",
+                        "poi_id": "ABCDE",
+                    }
+                ],
+            )
+            self.assertEqual(r["board_total"], 12)
+            self.assertTrue(r["partial"])
+            self.assertEqual(str(self.calls[0].url), url)
+            self.assertNotIn("authorization", self.calls[0].headers)
+            self.assertTrue((await run(city_pinyin="../other")).is_error)
+            self.assertTrue((await run(category="x")).is_error)
+            self.assertEqual(len(self.calls), 1)
+            html = "<html>no board</html>"
+            self.assertTrue((await run()).is_error)
+            self.code = 403
+            self.assertTrue((await run()).is_error)

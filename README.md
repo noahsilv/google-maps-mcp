@@ -8,7 +8,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 83 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 84 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -57,6 +57,8 @@ Each tool contacts only its named provider. Keep prices, ratings and IDs separat
 
 Use `maps_saojie_nearby` for nearby 高德扫街榜 leads. Pass GCJ-02 longitude,latitude from Amap, a Chinese keyword, radius_m and optional lowercase city_pinyin. It requests Amap's nearby strategy 1. Never infer board membership or rank from search order. For a published rank follow the appropriate Amap link and match the exact branch, category, district and edition year. The web preview can be incomplete. No website crawling or extra credentials are needed.
 
+For actual published list positions use `maps_saojie_board` with city_pinyin, category (food, shop, select-food, hotel, select-hotel or scenic), and optional six-digit district_adcode. Cite the exact URL, edition year and scope. Describe position as a place on that edition's list. Distinguish annual scores from live ratings. If board_total exceeds published_count, report the preview size. Missing places may still be on the full list. If status is authorization_required, provide the official board link. The tool accepts an authorized JSON-LD ItemList as supplied_itemlist, which is unverified input. Do not treat a link or nearby search as proof of rank.
+
 ## Query catalog
 
 The server exposes the [Meituan Travel skill](skills/meituan-travel/SKILL.md) at `skill://meituan-travel/SKILL.md`. The 12 Meituan Travel tools specialize one read-only Travel query API. They cover restaurant discovery, branch details and comparison, hotels, attractions, itineraries, local transport, vacation packages, flights, trains, coaches and general questions. Coverage depends on the upstream service. Four additional personal tools cover Errands session verification and place search plus coupon verification and one explicit daily claim. Use only in a single-owner deployment. Store MEITUAN_ERRANDS_TOKEN, MEITUAN_COUPON_TOKEN and MEITUAN_COUPON_SCENE as sensitive production variables. Renew expired sessions privately. Errands runs the hash-pinned official CLI in a temporary directory with a minimal environment. If the download changes, review it before updating the digest. No account addresses or ordering commands are exposed. Coupon claims can consume the daily allowance. Never use them as a probe.
@@ -66,3 +68,8 @@ All 14 [Baidu Maps MCP capabilities](https://lbsyun.baidu.com/docs/ai/mcpserver/
 ## Dining and Xiaohongshu
 
 Use sensitive Production variables MEITUAN_DINING_TOKEN for a separately authorized Meituan Union dining session and SOCIALDATAX_API_KEY for the SocialDataX hosted XHS MCP. The three dining tools cover public landmark resolution, trends and in-store deal search. The server verifies the pinned vendor archive before extracting only search-related modules. No payment or ordering tools are registered. The four XHS tools cover post search, details, comments and replies. Each request can consume points. No automatic pagination or multi-post fan-out. Never place credentials into tool arguments.
+
+
+## Board reader access
+
+Direct web retrieval is disabled by default. [Amap terms section 6.7](https://cache.amap.com/h5/h5/publish/241/index.html) address automated retrieval. Enable AMAP_BOARD_WEB_AUTHORIZED=1 only when covered by separate permission. The tool retrieves one public ranking page per explicit request, without redirects, cookies, API keys, retries or crawling. The JSON-LD import path works offline. Supply only the authorized ItemList JSON object, never a full browser page, cookies or account information. The tool retains explicit positions and never substitutes nearby result order.

@@ -21,6 +21,8 @@ Label Meituan Travel as the source. A dpurl.cn link may open a Meituan app promp
 
 Use `maps_saojie_nearby` for nearby 高德扫街榜 leads. Pass GCJ-02 longitude,latitude from Amap, a Chinese keyword, radius_m and optional lowercase city_pinyin. It requests Amap's nearby strategy 1. Never infer board membership or rank from search order. For a published rank follow the appropriate Amap link and match the exact branch, category, district and edition year. The web preview can be incomplete.
 
+For actual published list positions use `maps_saojie_board` with city_pinyin, category (food, shop, select-food, hotel, select-hotel or scenic), and optional six-digit district_adcode. Cite the exact URL, edition year and scope. Describe position as a place on that edition's list. Distinguish annual scores from live ratings. If board_total exceeds published_count, report the preview size. Missing places may still be on the full list. If status is authorization_required, provide the official board link. The tool accepts an authorized JSON-LD ItemList as supplied_itemlist, which is unverified input. Do not treat a link or nearby search as proof of rank.
+
 ## Meal deals and Xiaohongshu posts
 
 For a dining voucher or set meal, call `meituan_dining_location` with a city and a public landmark. Pass its city_id and center unchanged to `meituan_dining_deals` with a Chinese keyword and optional radius_km. Use `meituan_dining_trends` for popular keywords by Meituan city ID. Quote package totals in CNY and state party size only when provided. Identify poiDpFiveScore as a Dianping score supplied by Meituan Dining. The service does not supply individual Dianping reviews. A search does not claim coupons, buy a voucher, reserve a table or request delivery.
