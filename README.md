@@ -4,13 +4,17 @@
 
 ## Demo
 
+![Travel MCP compares trains to Shanghai, calculates a 50-minute dinner window and finds a ¥196 meal for two near the Bund.](docs/shanghai.gif)
+
+*Illustrated search using real tool names and fictional schedules, fares and dinner deals.*
+
 > I’m arriving at Shanghai Hongqiao by train at 17:20. Can two of us have dinner near the Bund for ¥250 total and still make a 19:30 walk? Show me the route and check the fine print on the dinner deal.
 
 **[Open the transit route in Baidu Maps](https://api.map.baidu.com/direction?origin=%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99&destination=%E5%A4%96%E6%BB%A9&mode=transit&region=%E4%B8%8A%E6%B5%B7&output=html&src=TravelMapsDining)** · 上海虹桥站 → 外滩
 
-The route link came from a real `baidu_uri` call. Expand the steps below to explore an example answer without an account. Restaurant names, times, offers and prices are fictional. A live search requires your own configured providers.
+The route link came from a real `baidu_uri` call. Expand the steps below to see how the timing and budget work without signing in. A live search requires your own configured providers.
 
-<details open>
+<details>
 <summary><strong>1 · How much time is there for dinner?</strong></summary>
 
 | Step | Time | Tool |
