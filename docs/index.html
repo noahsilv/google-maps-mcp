@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Travel MCP · Interactive playground</title>
+<meta name="description" content="Explore 20 travel searches across China with recorded MCP results, from halal dining in Xi'an to a night in Gulou.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="play.css">
+<script defer src="cases.js"></script><script defer src="play.js"></script>
+</head>
+<body>
+<header><div class="wrap"><strong><svg viewBox="0 0 32 32" width="32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#103443"/><path d="M6 15L26 6 17 26 15 17Z" fill="#87ecbf"/></svg>Travel MCP</strong><span> / </span> Playground <a href="https://github.com/noahsilv/travel-mcp">GitHub ↗︎</a></div></header>
+<main class="wrap">
+<aside><div class="head"><b>Search library</b><small id="count">20</small></div>
+<input id="search" type="search" autocomplete="off" placeholder="Try “halal” or “biking”" aria-label="Search recorded prompts">
+<nav aria-label="Examples" id="library"></nav></aside>
+<section id="stage" aria-label="Replay">
+<div class="hero">
+<svg viewBox="0 0 325 183" aria-hidden="true" id="sky">
+<circle cx="214" cy="91" r="63" fill="#ffbc72"/>
+<path fill="#285763" d="M0 165V96h57v33h32v-21h47v-24h32v35h24V61h19v62h54V87h60v78"/>
+<g fill="#081f2d"><path d="M0 171v-50h57v19h65v-18h34v-10h35L199 45l25-5 9 100 4-117 22-14 15 109h18V97h33v74"/>
+<path stroke="#081f2d" stroke-width="6" d="M70 164l33-57 32 57M103 50v105"/><path stroke="#081f2d" stroke-width="2" d="M103 4v65"/>
+<circle cx="103" cy="105" r="24"/><circle cx="103" cy="55" r="13"/><circle cx="103" cy="33" r="6"/></g>
+<path fill="#ffbc72" d="M203 52l17-4-2 17h-12z"/><path stroke="#ffbc72" stroke-width="2" d="M82 105h42 M94 55h18 M100 33h6"/>
+<path stroke="#42757b" stroke-width="2" d="M245 73l13-4m-13 16 13-4m-13 16 13-4m-13 16 13-4"/>
+<path fill="#155261" d="M0 159h325v24H0z"/><path stroke="#579392" d="M0 166h51m18 6h55m25-5h32m80 6h50"/><path stroke="#ffbc72" stroke-width="2" d="M199 164h28m-20 6h29m-38 6h21"/>
+<g id="train"><path fill="#e3f5ee" d="M0 127h187q12 0 31 21H0z"/><path stroke="#113645" stroke-width="7" stroke-dasharray="9 4" d="M0 135h182"/><path fill="#113645" d="M185 130h8l12 10h-17z"/><path stroke="#008167" stroke-width="3" d="M0 144h210"/></g>
+</svg>
+<div class="caption"><small id="kicker"></small><h1 id="title"></h1><div id="city"></div></div>
+<div id="prompt"><p id="question"></p><button id="play">Replay</button></div>
+</div>
+<div class="controls"><div id="options"></div><span id="record">23 Dec 2026</span></div>
+<article><div class="head"><b id="source"></b><button id="switch" aria-pressed="false">View data</button></div>
+<div id="result" aria-live="polite"></div>
+<details id="trace"><summary id="tools"></summary><div id="steps"></div></details></article>
+<div class="bottom"><button id="prev">← Back</button><button id="next"></button></div>
+<footer>Results summarized in English · Filters run in your browser · No live API calls.</footer>
+</section></main>
+<noscript>Enable JavaScript to explore the recorded searches.</noscript></body></html>

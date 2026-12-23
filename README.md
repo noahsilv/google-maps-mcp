@@ -1,21 +1,21 @@
 # Travel MCP
 
-**Travel Maps & Dining** is a FastMCP server with 111 tools for trip planning, route searches, local transport, flights, hotels and restaurant research. The source is public. Host your own instance with owner-only authentication and private provider credentials.
-
-[Get API keys and deploy on Horizon](docs/setup.md) · [Agent instructions](AGENTS.md) · [Browse all services](#services-at-a-glance)
+**Travel Maps & Dining** brings 111 travel tools into one FastMCP server. Find local food, compare train and flight fares, and plan routes across China and beyond.
 
 ## Demo
+
+**Where should I eat shengjian in Shanghai, and which train gets me there before 3 pm?**
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/shanghai.png">
   <img src="docs/shanghai.gif" width="1000" alt="Shanghai trip search. Meituan finds ¥12 pan-fried buns, RedNote readers recommend Dong Tai Xiang, and 12306 shows G11 arriving at 14:39 for ¥661.">
 </picture>
 
-**Where should I eat shengjian in Shanghai, and which train gets me there before 3 pm?**
+[![Try 20 example searches](docs/try.svg)](https://noahsilv.github.io/travel-mcp/)
 
-[Replay the animation](docs/shanghai.gif) · [Still image](docs/shanghai.png)
+Explore a [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou), [Bai food in Dali](https://noahsilv.github.io/travel-mcp/#dali) or [halal dining in Xi’an](https://noahsilv.github.io/travel-mcp/#halal). Switch budgets, routes and departure times using recorded MCP results. No login or API key required.
 
-This animation replays actual MCP results from December 23, 2026 with shortened English summaries and accelerated timing. Prices and availability can change. All three searches run through Travel MCP, including [12306](#china-railway-12306).
+[Browse all services](#services-at-a-glance) · [Host your own on Horizon](docs/setup.md) · [Agent instructions](AGENTS.md)
 
 <details>
 <summary><strong>See the searches, sources and results</strong></summary>
