@@ -242,10 +242,11 @@ class Contracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_tools_and_requests(self):
         tools = await self.client.list_tools()
-        self.assertEqual(len(tools), 98)
+        self.assertEqual(len(tools), 111)
         self.assertEqual(
             {t.name for t in tools},
             set(PATHS)
+            | {"ctrip_hotels","ctrip_flights","ctrip_trains","ctrip_attractions","ctrip_activities","ctrip_events","ctrip_wendao","rail12306_date","rail12306_station","rail12306_city_stations","rail12306_tickets","rail12306_transfers","rail12306_stops"}
             | {
                 "social_detail",
                 "social_transcript_status",

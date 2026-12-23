@@ -1,6 +1,6 @@
 # Travel MCP
 
-**Travel Maps & Dining** is a FastMCP server with 105 tools for trip planning, route searches, local transport, flights, hotels and restaurant research. The source is public. Host your own instance with owner-only authentication and private provider credentials.
+**Travel Maps & Dining** is a FastMCP server with 111 tools for trip planning, route searches, local transport, flights, hotels and restaurant research. The source is public. Host your own instance with owner-only authentication and private provider credentials.
 
 [Get API keys and deploy on Horizon](docs/setup.md) · [Agent instructions](AGENTS.md) · [Browse all services](#services-at-a-glance)
 
@@ -15,14 +15,14 @@
 
 [Replay the animation](docs/shanghai.gif) · [Still image](docs/shanghai.png)
 
-This animation replays actual MCP results from December 23, 2026 with shortened English summaries and accelerated timing. Prices and availability can change. Meituan and RedNote run through Travel MCP. The last step uses a **separate 12306 MCP** in the same client.
+This animation replays actual MCP results from December 23, 2026 with shortened English summaries and accelerated timing. Prices and availability can change. All three searches run through Travel MCP, including [12306](#china-railway-12306).
 
 <details>
 <summary><strong>See the searches, sources and results</strong></summary>
 
 1. **Meituan** · Find 生煎 within 2 km of 上海南京东路地铁站. `meituan_dining_location` resolves the station, then `meituan_dining_deals` returns Yang’s at Bund NEO (小杨生煎, ¥12), Hu Ji (胡记锅贴, ¥13.90 for eight) and Jian Zi Sheng (煎子生, ¥19.90 for shrimp buns). Portions vary by offer.
 2. **RedNote / Xiaohongshu** · Search Shanghai shengjian posts with `xhs_search_notes`, then read one page of `xhs_note_comments` on [a roundup of nine shops](https://www.xiaohongshu.com/explore/6746d5180000000007039721). Two comments favored 东泰祥, one for its crisp base. Other readers mentioned 许记 and 三两春. These are individual opinions about Shanghai shops, not reviews of the three Meituan offers.
-3. **12306** · Compare second-class seats from Beijing South to Shanghai Hongqiao for December 26, 2026 with `get_tickets`. G9 was scheduled for 14:35 at ¥692 and G11 for 14:39 at ¥661. G23 at 15:37 missed the cutoff. **G11 saves ¥31 for four extra minutes.** Without the companion MCP, use `ctrip_trains` for route ideas and check [12306](https://www.12306.cn/) for ticket availability.
+3. **12306** · Compare second-class seats from Beijing South to Shanghai Hongqiao for December 26, 2026 with `rail12306_tickets`. G9 was scheduled for 14:35 at ¥692 and G11 for 14:39 at ¥661. G657 at 16:52 missed the cutoff. **G11 saves ¥31 for four extra minutes.** For broader route ideas use `ctrip_trains` and check [12306](https://www.12306.cn/) for ticket availability.
 
 </details>
 
@@ -58,6 +58,24 @@ Change the endpoints or use `walking` or `driving` to build another link. The to
 
 </details>
 
+### Beijing · A night out in Gulou
+
+> Find three hutong bars near the Drum Tower. Match the branches, then compare riding and walking between them.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/gulou.png">
+  <img src="docs/gulou.gif" width="1000" alt="Meituan suggests three Beijing bars. Amap estimates 13 minutes by bike or 21 minutes on foot, with a much shorter walking route.">
+</picture>
+
+**Meituan Travel** suggested PinkYeah (鼓楼东大街97号), Yuan Gu (沙井胡同3号) and Peiping Machine (纳福胡同13号). **Amap** matched the street addresses with `maps_text_search` and `maps_search_detail`. The matching branch coordinates fed both `maps_direction_bicycling` and `maps_direction_walking`.
+
+| Leg | Bike | Walk |
+| --- | --- | --- |
+| PinkYeah → Yuan Gu | 1,159 m · 4m 38s | 474 m · 6m 19s |
+| Yuan Gu → Peiping Machine | 2,127 m · 8m 30s | 1,110 m · 14m 48s |
+
+**Walking adds only eight minutes** across both legs. For cocktails, walk or take a taxi. Save cycling for a sober ride. These are December 23, 2026 estimates without stops. Confirm opening hours and menus separately. The diagram shows stop order only.
+
 ## Services at a glance
 
 | Service | Tools | What you can do |
@@ -68,6 +86,7 @@ Change the endpoints or use `walking` or `driving` to build another link. The to
 | Meituan Travel (美团旅行) | 12 | Find and compare restaurant branches, hotels, attractions, vacation packages, itineraries, city transport, flights, trains and coaches. |
 | Meituan Union dining | 4 | Resolve landmarks, explore dining trends and check current meal deals and package details. |
 | Meituan Errands and coupons | 4 | Check sessions, find pickup or drop-off locations and claim a daily coupon with explicit authorization. No delivery orders. |
+| [China Railway 12306](#china-railway-12306) | 6 | Resolve stations, compare direct trains and adult fares, check one-change routes and read stop schedules. No API key. |
 | Mainland Ctrip (携程问道) | 7 | Search hotels, flights, trains, attractions, day trips and events, or combine categories in a travel question. Returns generated recommendations and links. No bookings. |
 | SocialDataX | 16 | Search public posts, comments, replies, creators and trends across Xiaohongshu (小红书), Douyin, Kuaishou, WeChat articles, WeChat Channels, Bilibili, Zhihu and Weibo. Includes four dedicated Xiaohongshu tools, point balance and paid transcription. Coverage varies by platform. |
 | Restaurant research | 1 | Match one branch across Amap and Meituan, optionally adding up to three explicitly selected social sources within an approved points budget. |
@@ -84,7 +103,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 105 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 111 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -167,6 +186,17 @@ For a package, check Meituan first. Pass productId and poiId as strings to `meit
 
 If WeChat publisher search returns no matches, use account.account_id from a relevant article detail for the profile or recent articles. A direct XHS note URL can be parsed for free. A short link lookup costs 10 points.
 
+
+## China Railway 12306
+
+Ask *“Which second-class train from Beijing South to Shanghai Hongqiao leaves after 10 am tomorrow and gets in before 3 pm?”*
+
+1. Use `rail12306_date` for today in China. Supply a local YYYY-MM-DD from today through 14 days ahead. Sale schedules vary.
+2. List `rail12306_city_stations` for 北京 or use `rail12306_station` with 北京南, beijingnan or VNP. Use exact stations for searches.
+3. Call `rail12306_tickets` with `origin="VNP"`, `destination="AOH"`, the date and an optional departure window (`start_hour` inclusive, `end_hour` exclusive). Filter by arrival, checking duration for overnight trains. Returns up to 20 trains per call. 有 means available, 无 means none. A missing fare is unknown.
+4. Use `rail12306_stops` with a train number and its origin date. For alternatives, `rail12306_transfers` returns two-leg options from the first page. Check for same-train split tickets, station changes and short connections.
+
+The server reads public [12306](https://www.12306.cn/) web data directly. No companion server, account or rail key is required. Website changes or network restrictions can interrupt lookups. Confirm prices and seats on 12306. No booking or passenger data. See also the [community 12306 MCP](https://github.com/Joooook/12306-mcp) for background on these queries.
 
 ## Mainland Ctrip (携程问道)
 

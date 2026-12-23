@@ -11,7 +11,7 @@ Horizon is now called FastMCP Gateway. This project runs from GitHub with a priv
 | Try the [local example](../README.md#demo) or list tools | No keys. The Baidu route URL is built locally. |
 | Reproduce the food search | Meituan Union dining authorization |
 | Read RedNote comments | SocialDataX key and points |
-| Check train fares like the demo | A separate 12306 MCP in your client. For mainland Ctrip searches use Wendao below. |
+| Check train fares like the demo | Built-in [12306 tools](../README.md#china-railway-12306) need no key. Allow outbound HTTPS to www.12306.cn, kyfw.12306.cn and search.12306.cn. For mainland Ctrip searches use Wendao below. |
 | Use one mapping provider | Only that provider’s credentials |
 
 ## How this server is hosted
@@ -20,7 +20,7 @@ Horizon is now called FastMCP Gateway. This project runs from GitHub with a priv
 2. Create a server from GitHub. Select your fork, branch `main`, repository root, Python **3.12** and entry point **`server.py:mcp`**. Keep the root dependency files in place. The platform imports the FastMCP object.
 3. Require authentication and restrict access to the owner before exposing the server. Gateway handles OAuth. Keep preview deployments free of production credentials. If owner-only access is unavailable, use local stdio instead.
 4. Deploy without keys first. Under Deployments, match the **Live** commit to the commit on your branch. Pushes to the connected branch trigger new builds, including documentation updates. After a repository rename, open the source link and compare commit IDs even if an old label remains.
-5. Copy the MCP URL from the server’s connection panel into your client’s remote MCP settings. Complete OAuth as the owner. Check that an anonymous client cannot list tools and the authenticated client discovers **105 tools**. Try `baidu_uri` with the [README example](../README.md#demo).
+5. Copy the MCP URL from the server’s connection panel into your client’s remote MCP settings. Complete OAuth as the owner. Check that an anonymous client cannot list tools and the authenticated client discovers **111 tools**. Try `baidu_uri` with the [README example](../README.md#demo).
 6. In the server’s environment variables, add only the names you need below. Mark each credential **Sensitive** and scope it to **Production**. Redeploy the latest commit after changing secrets. Refresh the client’s tools and run one small public search. Never paste credentials into chat, tool inputs, source files, screenshots or logs.
 
 ## Google Maps Platform
