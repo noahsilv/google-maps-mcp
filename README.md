@@ -2,51 +2,27 @@
 
 **Travel Maps & Dining** is a FastMCP server with 105 tools for trip planning, route searches, local transport, flights, hotels and restaurant research. The source is public. Host your own instance with owner-only authentication and private provider credentials.
 
+[Get API keys and deploy on Horizon](docs/setup.md) · [Agent instructions](AGENTS.md) · [Browse all services](#services-at-a-glance)
+
 ## Demo
 
-![Travel MCP compares trains to Shanghai, calculates a 50-minute dinner window and finds a ¥196 meal for two near the Bund.](docs/shanghai.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/shanghai.png">
+  <img src="docs/shanghai.gif" width="1000" alt="Shanghai trip search. Meituan finds ¥12 pan-fried buns, RedNote readers recommend Dong Tai Xiang, and 12306 shows G11 arriving at 14:39 for ¥661.">
+</picture>
 
-*Illustrated search using real tool names and fictional schedules, fares and dinner deals.*
+**Where should I eat shengjian in Shanghai, and which train gets me there before 3 pm?**
 
-> I’m arriving at Shanghai Hongqiao by train at 17:20. Can two of us have dinner near the Bund for ¥250 total and still make a 19:30 walk? Show me the route and check the fine print on the dinner deal.
+[Replay the animation](docs/shanghai.gif) · [Still image](docs/shanghai.png)
 
-**[Open the transit route in Baidu Maps](https://api.map.baidu.com/direction?origin=%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99&destination=%E5%A4%96%E6%BB%A9&mode=transit&region=%E4%B8%8A%E6%B5%B7&output=html&src=TravelMapsDining)** · 上海虹桥站 → 外滩
-
-The route link came from a real `baidu_uri` call. Expand the steps below to see how the timing and budget work without signing in. A live search requires your own configured providers.
-
-<details>
-<summary><strong>1 · How much time is there for dinner?</strong></summary>
-
-| Step | Time | Tool |
-| --- | --- | --- |
-| Leave the station after a 10-minute buffer | 17:30 | Traveler’s plan |
-| Reach the restaurant after 55 minutes in transit | 18:25 | `maps_direction_transit_integrated` |
-| Leave for the Bund with a 5-minute cushion | 19:15 | `maps_direction_walking` |
-| Finish the 10-minute walk | 19:25 | `maps_direction_walking` |
-
-**You have 50 minutes at the restaurant**, including any queue. Check the branch entrance and transit service on the day.
-
-</details>
+This animation replays actual MCP results from December 23, 2026 with shortened English summaries and accelerated timing. Prices and availability can change. Meituan and RedNote run through Travel MCP. The last step uses a **separate 12306 MCP** in the same client.
 
 <details>
-<summary><strong>2 · Which dinner deal actually works?</strong></summary>
+<summary><strong>See the searches, sources and results</strong></summary>
 
-| Sample branch | Dinner for two | Restrictions | Wait + meal |
-| --- | ---: | --- | ---: |
-| Riverside Kitchen | ¥168 | Voucher expires at 18:00 | 35 min |
-| Lane Noodles | ¥196 | Dinner included, no reservation required | 40 min |
-| Garden Table | ¥238 | Dinner included | 65 min |
-
-**Choose Lane Noodles.** Finish around 19:05 with ¥54 left and 10 minutes to spare before leaving. If the wait grows by more than 10 minutes, switch to takeaway.
-
-`meituan_compare_restaurants` compares branches. `meituan_dining_deals` finds packages. `meituan_dining_deal_detail` refreshes a specific listing. Confirm the branch, dinner hours and exclusions in the app. Ask the restaurant about any queue.
-
-</details>
-
-<details>
-<summary><strong>3 · What if my train is 30 minutes late?</strong></summary>
-
-With only **20 minutes** for dinner, none of the three options fits. Head straight to the Bund and eat after the walk. For a different day, ask `ctrip_trains` for earlier arrivals and check ticket release on 12306.
+1. **Meituan** · Find 生煎 within 2 km of 上海南京东路地铁站. `meituan_dining_location` resolves the station, then `meituan_dining_deals` returns Yang’s at Bund NEO (小杨生煎, ¥12), Hu Ji (胡记锅贴, ¥13.90 for eight) and Jian Zi Sheng (煎子生, ¥19.90 for shrimp buns). Portions vary by offer.
+2. **RedNote / Xiaohongshu** · Search Shanghai shengjian posts with `xhs_search_notes`, then read one page of `xhs_note_comments` on [a roundup of nine shops](https://www.xiaohongshu.com/explore/6746d5180000000007039721). Two comments favored 东泰祥, one for its crisp base. Other readers mentioned 许记 and 三两春. These are individual opinions about Shanghai shops, not reviews of the three Meituan offers.
+3. **12306** · Compare second-class seats from Beijing South to Shanghai Hongqiao for December 26, 2026 with `get_tickets`. G9 was scheduled for 14:35 at ¥692 and G11 for 14:39 at ¥661. G23 at 15:37 missed the cutoff. **G11 saves ¥31 for four extra minutes.** Without the companion MCP, use `ctrip_trains` for route ideas and check [12306](https://www.12306.cn/) for ticket availability.
 
 </details>
 
