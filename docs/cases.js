@@ -66,3 +66,67 @@ add('baby','A nursing break','Suzhou Museum · Jiangsu','Is there a nursing room
 add('weather','Pack for two climates','Beijing → Dali · December 2026','Can I leave my winter coat behind when I go from Beijing to Dali?','Amap','maps_weather',
 'Beijing|Low −6°C|High 0°C;Dali|Low 4°C|High 20°C;Beijing|Low −10°C|High −2°C;Dali|Low 3°C|High 18°C',
 [['Dec 24','01','The daytime high is 20°C warmer in Dali, but the evening low is only 4°C. Pack layers.'],['Dec 26','23','Take the coat for Beijing. Dali’s sunny forecast still dips to 3°C.']], 'packing temperature forecast clothes');
+
+// Each combined view follows a real result from one provider into another.
+// Row references are local to the case. Original views remain available.
+function combine(id,source,tools,label,question,rows,answer,notes={}){
+  const c=cases.find(x=>x.id===id);
+  const start=c.rows.length;
+  const added=rows.split(';').map(r=>r.split('|'));
+  c.source=source;
+  c.tools=[...new Set([...c.tools,...tools.split(' ')])];
+  c.notes=notes;
+  c.question=question;
+  c.rows.push(...added);
+  c.views.unshift([label,added.map((_,i)=>start+i).join(''),answer]);
+}
+combine('buns','Meituan + RedNote + Amap','maps_text_search maps_search_detail maps_direction_walking','Compare',
+'Go for the nearest deal or walk for reader-favorite shengjian?',
+'Meituan · Yang’s|703 m from the metro|¥12;RedNote · Dong Tai Xiang|Readers liked the crispy base|东泰祥;Amap · Chongqing N. Rd|No. 188 · 2.33 km on foot|31 min',
+'Choose Yang’s for a quick bite. The Dong Tai Xiang branch is a 31-minute walk from East Nanjing Road station.',
+{maps_text_search:'Match the reader pick to Dong Tai Xiang on Chongqing North Road and find East Nanjing Road metro.'});
+combine('dali','Meituan + Baidu Maps','baidu_search_places baidu_directions','Dinner plan',
+'Bai dinner for two under ¥110. Can we walk from Dali’s South Gate?',
+'Meituan · Gantong|¥51 per person · rated 4.8|¥102 for two;Baidu · Old Town branch|132 Hongwu Rd|洪武路132号;South Gate → dinner|2.20 km on foot|31 min',
+'Leave the South Gate around 18:25 for a 19:00 dinner. The estimate leaves ¥8 in your budget.',
+{baidu_search_places:'Match Gantong at 132 Hongwu Road to the Meituan listing and locate the Old Town South Gate.'});
+combine('halal','Amap + Baidu Maps','baidu_search_places baidu_directions','Two options',
+'Find halal paomo near Bell Tower metro in Xi’an.',
+'Amap · Lao Jin Jia|216 Beiyuanmen|470 m;Baidu · Lao Sun Jia|21 Beiyuanmen|639 m;Exit A → Lao Sun Jia|Walking route on Baidu|9 min',
+'Both names include 清真. The street numbers distinguish the two shops. Amap lists Lao Jin Jia closer to Exit A.',
+{baidu_search_places:'Find a second paomo shop on Beiyuanmen and the Bell Tower station exit.'});
+combine('veg','Meituan + Amap',find,'Match the door',
+'Two vegetarian restaurants share a Chengdu address. Which door for the higher rating?',
+'Green Island · 4.6|3 Jinma Street|Unit 208;Yi Ye Yi Shi Jie · 4.8|3 Jinma Street|Unit 212;Amap · Wenshufang|一叶一世界·健康蔬食|金马街3号附212号',
+'Head to unit 212. Meituan puts the difference at ¥13 per person.',
+{maps_text_search:'Match the higher-rated restaurant by name and unit number in Amap.'});
+combine('reviews','RedNote + Amap + Meituan','maps_text_search restaurant_research','Find the shop',
+'Which restaurant gets praise for its crust, and where is a Shanghai branch?',
+'RedNote · Reader pick|Dong Tai Xiang · 东泰祥|Crisp base;Amap · Dagu Rd corner|Chongqing North Road|No. 188;Meituan · Same address|People’s Square metro|≈ 400 m',
+'Take metro line 1, 2 or 8 to People’s Square for the Chongqing North Road branch.');
+combine('family','Ctrip + Amap','maps_weather','Rain plan',
+'With light rain in Yangshuo, which short family trip includes crafts?',
+'Amap · Dec 23|Light rain|9°C;Ctrip · Yulong River|Bamboo raft · 1–3h|From ¥150;Ctrip · Shiwai Taoyuan|Lake boat and crafts · 1–2h|From ¥50',
+'Shiwai Taoyuan adds papermaking to the boat ride and starts ¥100 lower per person.');
+combine('bund','Ctrip + Amap','ctrip_hotels maps_text_search maps_search_detail maps_direction_walking','Hotel walk',
+'What free historic stop can I reach from the Metropolo in about 15 minutes?',
+'Ctrip · Signal Tower|Historic weather station|Free entry;Amap · Metropolo|98 East Nanjing Rd|Start;Hotel → Signal Tower|924 m along the Bund|12 min',
+'Walk east along Nanjing Road, then south on Zhongshan East 1st Road to the tower.');
+combine('surf','Amap + Meituan','meituan_attractions','Lesson prices',
+'Where can we meet in Houhai and what does a beginner surf lesson cost?',
+'Amap · Houhai Surf Base|Yacht Pier|No. 1;Meituan · Group of four|One coach|¥160 pp;Meituan · Private|One coach|¥360 pp',
+'Meet at the pier. The area’s small-group rate is ¥200 less per person than a private lesson.',
+{meituan_attractions:'Compare beginner lesson prices across Houhai village, independent of the meeting point.'});
+combine('train','12306 + Amap','rail12306_stops maps_text_search maps_search_detail maps_direction_transit_integrated','Train + metro',
+'Can I reach East Nanjing Road by 15:45 after taking G11 from Beijing?',
+'12306 · G11|Beijing South → Hongqiao|10:03–14:39;Station buffer|Allow 15 minutes|14:54;Amap · Metro Line 10|39m 28s to East Nanjing Rd|≈ 15:34',
+'Yes. G11 was ¥661 in second class. With a 15-minute transfer allowance, that leaves about 11 minutes.',
+{maps_text_search:'Locate the G11 arrival station and East Nanjing Road metro in Shanghai.'});
+combine('hotel','Ctrip + Amap','maps_text_search','Nearest exit',
+'Which Bund hotel fits ¥1,400 for two nights and has a short metro walk?',
+'Ctrip · Metropolo|¥539 × 2 nights|¥1,078;Amap · Matched branch|98 East Nanjing Road|南京东路98号;East Nanjing Rd metro|Exit 7|400 m',
+'Use exit 7 for the hotel at No. 98. The two-night room estimate leaves ¥322.');
+combine('bags','Amap + Baidu Maps','baidu_search_places','Station clues',
+'Which side and floor should I look for to store a bag at Guangzhou South?',
+'Amap · Small luggage|Station side|West Plaza;Baidu · Small luggage|Station level|F1;Sign to look for|小件行李寄存处|Left luggage',
+'Amap points to the West Plaza. Baidu lists a first-floor luggage counter on Nanzhan North Road.');

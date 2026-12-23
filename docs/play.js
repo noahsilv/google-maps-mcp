@@ -1,6 +1,11 @@
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const explain = {
+  restaurant_research:'Cross-check the branch with Meituan Travel and the Amap city board. Meituan supplies the closest metro stop.',
+  baidu_search_places:'Find a local landmark or the exact address in Baidu Maps.',
+  baidu_directions:'Calculate the walk using both Baidu pins.',
+  rail12306_stops:'Read the stop sequence for G11 on its origin date.',
+  maps_direction_transit_integrated:'Compare metro journeys from Hongqiao station to East Nanjing Road.',
   meituan_dining_location:'Locate East Nanjing Road station.',
   meituan_dining_deals:'Look up meal packages within 2 km of the station.',
   xhs_search_notes:'Find public posts about Shanghai shengjian.',
@@ -8,9 +13,9 @@ const explain = {
   meituan_restaurants:'Shortlist restaurants or bars and compare reported spend.',
   meituan_attractions:'Identify stops along the west shore of Erhai.',
   maps_text_search:'Match place names and street addresses in the selected city.',
-  maps_search_detail:'Resolve the correct branches to coordinates.',
+  maps_search_detail:'Resolve the chosen places to Amap coordinates.',
   maps_direction_bicycling:'Calculate cycling distance and time on both legs.',
-  maps_direction_walking:'Repeat the same legs using walking directions.',
+  maps_direction_walking:'Calculate walking time between the matched places.',
   maps_weather:'Compare local forecast highs and lows.',
   ctrip_activities:'Compare family activities, durations and starting prices.',
   ctrip_attractions:'Find walking-distance sights around the Bund.',
@@ -19,6 +24,7 @@ const explain = {
   rail12306_tickets:'Read adult fares and seat availability from VNP to AOH.',
   rail12306_transfers:'Compare the service number on each leg via Nanjing South.'
 };
+let multi=false;
 let active=0, view=0, raw=false, timer, matches=[];
 function el(tag,text,cls){
   const n=document.createElement(tag);
@@ -32,6 +38,7 @@ function library(){
   matches=[];let last=-1;
   $('library').replaceChildren();
   cases.forEach((c,i)=>{
+    if(multi&&!c.source.includes(" + "))return;
     const index=JSON.stringify(c).toLowerCase();
     if(!terms.every(t=>index.includes(t)||t.endsWith('s')&&index.includes(t.slice(0,-1))))return;
     matches.push(i);
@@ -41,6 +48,7 @@ function library(){
     const b=el('button',c.title);
     b.prepend(el('span',String(i+1).padStart(2,'0')));
     b.setAttribute('aria-current',i===active?'true':'false');
+    if(c.source.includes(" + "))b.append(el('i','↔'));
     b.onclick=()=>choose(i);
     $('library').append(b);
   });
@@ -103,13 +111,18 @@ function choose(i,animate=true){
   $('title').textContent=c.title;
   $('city').textContent=c.city;
   $('kicker').textContent='Recorded demo   /   '+String(active+1).padStart(2,'0')+' of 20';
-  $('source').textContent=c.source;
+  $('sky').innerHTML=illustrations[c.id];
+  $('source').replaceChildren();
+  c.source.split(' + ').forEach((name,j)=>{
+    if(j)$('source').append(' + ');
+    $('source').append(el('span',name));
+  });
   $('trace').open=false;
   $('tools').textContent='How it works · '+c.tools.length+' MCP tool'+(c.tools.length>1?'s':'');
   $('steps').replaceChildren();
   c.tools.forEach(t=>{
     const step=el('div','');
-    step.append(el('code',t),el('p',explain[t]));
+    step.append(el('code',t),el('p',c.notes?.[t]||explain[t]));
     $('steps').append(step);
   });
   $('options').replaceChildren();
@@ -123,10 +136,19 @@ function choose(i,animate=true){
     };
     $('options').append(opt);
   });
-  $('next').textContent=cases[(active+1)%cases.length].title+' →';
+  $('next').textContent=cases[neighbor(1)].title+' →';
   replay(animate);
   if(animate&&$('stage').getBoundingClientRect().top<0)window.scrollTo(0,0);
 }
+$('platforms').onclick=()=>{
+  multi=!multi;
+  $('platforms').setAttribute('aria-pressed',String(multi));
+  $('platforms').textContent=multi?'✓ Multi-platform only':'Multi-platform only';
+  $('search').value='';
+  library();
+  if(!matches.includes(active))choose(matches[0]);
+  else choose(active,false);
+};
 $('search').oninput=library;
 $('search').onkeydown=e=>{
   if(e.key==='Enter'&&matches.length){$('search').blur();choose(matches[0]);}
@@ -134,8 +156,13 @@ $('search').onkeydown=e=>{
 };
 $('play').onclick=()=>{raw=false;replay($('play').textContent!=='Skip →');};
 $('switch').onclick=()=>{raw=!raw;replay(false);};
-$('prev').onclick=()=>choose(active-1);
-$('next').onclick=()=>choose(active+1);
+function neighbor(dir){
+  let i=active;
+  do{i=(i+dir+cases.length)%cases.length;}while(multi&&!cases[i].source.includes(' + '));
+  return i;
+}
+$('prev').onclick=()=>choose(neighbor(-1));
+$('next').onclick=()=>choose(neighbor(1));
 function openHash(){choose(Math.max(0,cases.findIndex(c=>c.id===location.hash.slice(1))),false);}
 window.addEventListener('hashchange',openHash);
 openHash();

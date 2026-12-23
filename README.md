@@ -4,21 +4,28 @@
 
 ## Demo
 
-**Where should I eat shengjian in Shanghai, and which train gets me there before 3 pm?**
+**One question, several travel apps.** See how a restaurant recommendation becomes a walking route, or a train arrival becomes a metro connection.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/shanghai.png">
-  <img src="docs/shanghai.gif" width="1000" alt="Shanghai trip search. Meituan finds ¥12 pan-fried buns, RedNote readers recommend Dong Tai Xiang, and 12306 shows G11 arriving at 14:39 for ¥661.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/travel.png">
+  <img src="docs/travel.gif" width="1000" alt="Four combined searches. Compare Shanghai dumpling deals with reader tips, walk a Gulou bar route, plan dinner in Dali and connect G11 to Shanghai Metro Line 10.">
 </picture>
 
 [![Try 20 example searches](docs/try.svg)](https://noahsilv.github.io/travel-mcp/)
 
-Explore a [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou), [Bai food in Dali](https://noahsilv.github.io/travel-mcp/#dali) or [halal dining in Xi’an](https://noahsilv.github.io/travel-mcp/#halal). Switch budgets, routes and departure times using recorded MCP results. No login or API key required.
+| Try a search | What the tools do together |
+| --- | --- |
+| [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) | Compare a Meituan deal with a RedNote favorite and check the walk in Amap. |
+| [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) | Match three Meituan branches in Amap and compare walking with cycling. |
+| [Dinner in Dali](https://noahsilv.github.io/travel-mcp/#dali) | Pick a Bai restaurant within budget on Meituan and route from the South Gate with Baidu Maps. |
+| [Train to downtown](https://noahsilv.github.io/travel-mcp/#train) | Combine G11’s 12306 arrival with Amap metro times and a transfer buffer. |
+
+Choose **Multi-platform only** to see all 13 combined searches. The playground runs on recorded results without a login or API key. [See which tools are covered](docs/coverage.md).
 
 [Browse all services](#services-at-a-glance) · [Host your own on Horizon](docs/setup.md) · [Agent instructions](AGENTS.md)
 
 <details>
-<summary><strong>See the searches, sources and results</strong></summary>
+<summary><strong>Shanghai food and rail searches in detail</strong></summary>
 
 1. **Meituan** · Find 生煎 within 2 km of 上海南京东路地铁站. `meituan_dining_location` resolves the station, then `meituan_dining_deals` returns Yang’s at Bund NEO (小杨生煎, ¥12), Hu Ji (胡记锅贴, ¥13.90 for eight) and Jian Zi Sheng (煎子生, ¥19.90 for shrimp buns). Portions vary by offer.
 2. **RedNote / Xiaohongshu** · Search Shanghai shengjian posts with `xhs_search_notes`, then read one page of `xhs_note_comments` on [a roundup of nine shops](https://www.xiaohongshu.com/explore/6746d5180000000007039721). Two comments favored 东泰祥, one for its crisp base. Other readers mentioned 许记 and 三两春. These are individual opinions about Shanghai shops, not reviews of the three Meituan offers.
@@ -57,24 +64,6 @@ asyncio.run(main())
 Change the endpoints or use `walking` or `driving` to build another link. The tool builds the URL locally. Only opening the link sends the locations to Baidu.
 
 </details>
-
-### Beijing · A night out in Gulou
-
-> Find three hutong bars near the Drum Tower. Match the branches, then compare riding and walking between them.
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/gulou.png">
-  <img src="docs/gulou.gif" width="1000" alt="Meituan suggests three Beijing bars. Amap estimates 13 minutes by bike or 21 minutes on foot, with a much shorter walking route.">
-</picture>
-
-**Meituan Travel** suggested PinkYeah (鼓楼东大街97号), Yuan Gu (沙井胡同3号) and Peiping Machine (纳福胡同13号). **Amap** matched the street addresses with `maps_text_search` and `maps_search_detail`. The matching branch coordinates fed both `maps_direction_bicycling` and `maps_direction_walking`.
-
-| Leg | Bike | Walk |
-| --- | --- | --- |
-| PinkYeah → Yuan Gu | 1,159 m · 4m 38s | 474 m · 6m 19s |
-| Yuan Gu → Peiping Machine | 2,127 m · 8m 30s | 1,110 m · 14m 48s |
-
-**Walking adds only eight minutes** across both legs. For cocktails, walk or take a taxi. Save cycling for a sober ride. These are December 23, 2026 estimates without stops. Confirm opening hours and menus separately. The diagram shows stop order only.
 
 ## Services at a glance
 
