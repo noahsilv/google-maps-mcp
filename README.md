@@ -22,7 +22,7 @@
 
 Choose **Multi-platform only** to see all 13 combined searches. The playground runs on recorded results without a login or API key. [See which tools are covered](docs/coverage.md).
 
-[Browse all services](#services-at-a-glance) · [Host your own on Horizon](docs/setup.md) · [Agent instructions](AGENTS.md)
+[Browse all services](#services-at-a-glance) · [Get keys for the examples](docs/setup.md) · [Host on Horizon](docs/setup.md#horizon) · [Agent instructions](AGENTS.md)
 
 <details>
 <summary><strong>Shanghai food and rail searches in detail</strong></summary>
@@ -84,42 +84,29 @@ For mainland China, start with Amap or Baidu Maps for locations, Meituan for loc
 
 **Separate services.** Trip.com Direct is an optional external comparison source for international searches. This server does not bundle it or provide a direct Dianping review feed.
 
-**Before you deploy.** See [deployment and keys](#deployment), [China travel tools](#china-travel-tools), [dining and Xiaohongshu](#dining-and-xiaohongshu) and [mainland Ctrip](#mainland-ctrip-携程问道). Enable only the providers you need. Check costs and obtain approval for account actions and paid research.
+Check costs and obtain approval for account actions and paid research.
 
 The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex plan routes and prepare batches of pins. With your authorization, Codex can save them through a signed-in browser.
 
 ## Deployment
 
-Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
+**[Get the credentials for your example and set up Horizon →](docs/setup.md)**
 
-All 111 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+The [public playground](https://noahsilv.github.io/travel-mcp/) replays saved results in your browser. To run live searches, host your own server. Choose a workflow below and configure only the providers it uses. None of the 20 examples requires a Google API key.
 
-| API and server secret | Tools | Cost considerations |
-|---|---|---|
-| [Maps Experience v1](https://developers.google.com/maps/ai/maps-experience-agent-tools/reference/rest) · `GOOGLE_MAPS_API_KEY` | search_text, search_along_route, compute_routes, lookup_weather, resolve_names, resolve_maps_urls | Maps Grounding Essentials or Pro. Resolution currently uses the no-charge IDs-only SKU. |
-| [Places API (New)](https://developers.google.com/maps/documentation/places/web-service/overview) · `GOOGLE_PLACES_API_KEY` | place_details, nearby_places, filtered_places, autocomplete_places | Pro fields for places. Optional hours/contact/ratings can trigger Enterprise. Autocomplete is per request. |
-| [Geocoding v4](https://developers.google.com/maps/documentation/geocoding/geocoding) · `GOOGLE_GEOCODING_API_KEY` | geocode_address, reverse_geocode, geocode_place | Address, coordinate or place ID lookup per request. |
-| [Routes v2](https://developers.google.com/maps/documentation/routes/compute_route_matrix) · `GOOGLE_ROUTES_API_KEY` | route_matrix, route_steps, optimize_stops, driving_options | Up to 25 billable origin-destination pairs per matrix. Stop optimization can cost more. |
-| [Weather](https://developers.google.com/maps/documentation/weather/reference/rest) · `GOOGLE_WEATHER_API_KEY` | current_conditions, daily_forecast, hourly_forecast, weather_history, weather_alerts | Separately metered weather requests. Alerts are limited to one page and can be incomplete. |
-| [Air Quality](https://developers.google.com/maps/documentation/air-quality/current-conditions) · `GOOGLE_AIR_QUALITY_API_KEY` | air_quality, air_quality_forecast, air_quality_history | Separate current, forecast and historical queries. |
-| [Pollen](https://developers.google.com/maps/documentation/pollen/forecast) · `GOOGLE_POLLEN_API_KEY` | pollen_forecast | Up to five days. |
-| [Roads](https://developers.google.com/maps/documentation/roads/snap) · `GOOGLE_ROADS_API_KEY` | nearest_roads, snap_to_roads | Up to 10 independent points or 20 ordered GPS samples. |
+| Live example | What to set up |
+| --- | --- |
+| [Train fares](https://noahsilv.github.io/travel-mcp/#upgrade) | [12306](docs/setup.md#12306) needs no provider key. Add [Amap](docs/setup.md#amap) for the metro connection. |
+| [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) | [Meituan Travel](docs/setup.md#meituan-travel) finds the bars. [Amap](docs/setup.md#amap) matches the branches and compares routes. |
+| [Dinner in Dali](https://noahsilv.github.io/travel-mcp/#dali) | [Meituan Travel](docs/setup.md#meituan-travel) for prices and [Baidu Maps](docs/setup.md#baidu-maps) for walking directions. |
+| [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) | [Meituan Union](docs/setup.md#meituan-union) for deals, [SocialDataX](docs/setup.md#socialdatax) for RedNote comments and [Amap](docs/setup.md#amap) for the walk. |
+| [Flights](https://noahsilv.github.io/travel-mcp/#flight) or [Bund hotels](https://noahsilv.github.io/travel-mcp/#hotel) | [Ctrip Wendao](docs/setup.md#ctrip-wendao) for quotes. Add [Amap](docs/setup.md#amap) for the hotel’s nearest metro exit. |
 
-Assume a billing-enabled Google project and the corresponding enabled APIs are required for normal use. Check [pricing](https://developers.google.com/maps/billing-and-pricing/pricing) before activation. The optional families have their own costs independent of the Maps Experience switch. Keep `ALLOW_MAPS_PRO` unset unless explicitly approved. Setting it to `1` allows along-route searches, extended details, live routing, pollen and dated air quality through Maps Experience. This gate conservatively covers all dated air quality. Text searches default to three results and stop at five, and routes allow up to ten intermediate stops.
-
-## Demo key testing
-
-For private prototyping only, the [Google Maps Demo Key](https://developers.google.com/maps/demo-key) currently allows 100 requests per supported API per day. If and only if the key in `GOOGLE_MAPS_API_KEY` is a verified demo key, set `GOOGLE_MAPS_DEMO_MODE=1` to use it for Maps Experience, Places (New), Geocoding v4, Routes Compute Routes, and Weather. This is a manual switch, not key detection. The separate Pro switch still applies. Remove demo mode before replacing a demo key with a standard key. Never enable billing just to test.
-
-Demo mode blocks Compute Route Matrix, Roads, standalone Air Quality and standalone Pollen locally, even when paid keys are present. Places user photos and reviews are not available on demo and are not requested by this server. These exclusions are expected limits, not evidence of a broken key. Supported families do not guarantee that every option will work in every region. Keep preview secrets empty. On FastMCP Gateway disable both MCP request and response logging under Settings → General → Data Controls before any live queries.
+For Horizon, use `main`, Python 3.12 and `server.py:mcp`. Require OAuth and limit access to the owner. Store credentials as sensitive Production variables. Seeing a tool in your client means it is registered. A successful live call verifies the provider access for that request.
 
 ## Handling results
 
-- For `resolve_names` and `resolve_maps_urls`, send 1–20 exact places or single-place Maps links. Preserve order, confidence and failedRequests. Pass through Google's [saveToMapsUrl](https://developers.google.com/maps/ai/maps-experience-agent-tools/resolution-api) unchanged when present. It covers successful matches only. The user opens it and saves in Maps. No favorites or saved-list access.
-- Stops are address strings, `{"placeId":"…"}` objects or numeric latitude/longitude objects. A route retrieval token expires after ten minutes. Use only public test venues for onboarding. Show route warnings and check individual matrix statuses.
-- Follow [Maps Experience usage and attribution](https://developers.google.com/maps/ai/maps-experience-agent-tools#policies_and_terms_of_service) and [Places policies](https://developers.google.com/maps/documentation/places/web-service/policies). Show Google Maps source previews immediately after the supported content with direct placeUrl links. Keep third-party credits and route/weather attribution. Respect applicable service-specific retention limits. Place IDs have a storage exception under Places policies that does not extend to full results.
-- This application has no database, cache, log output for requests or result persistence. It disables Python logging in its isolated process. Google requests send supplied inputs to Google over TLS, using a fixed host and field mask, a header key and no redirects, automatic pagination or retries. One upstream call per tool invocation, 15 seconds and 512 KiB maximum. Do not enable debug tracing.
-- Host observability and chat history are separate. Before sending Maps content, verify that the host and client do not persist payloads and the model does not cache, store, train on or improve from that content. If these conditions cannot be met, leave the integration unkeyed. A private repo or OAuth by itself does not ensure these conditions.
+Keep provider names with their results. Keep Amap coordinates in GCJ-02 and Baidu coordinates in BD-09. Creating a shared Baidu itinerary requires provider permission and explicit user confirmation. For Google tools outside these examples, see the [optional Google setup, pricing and attribution reference](docs/google.md).
 
 ## Local verification
 
@@ -130,7 +117,7 @@ Use Python 3.12 with an isolated environment. Run `python -m pip install -r requ
 Configure these sensitive production variables only in the authenticated Gateway environment. Never add credentials to tool arguments, examples, logs or source control.
 
 - [Baidu Maps](https://lbsyun.baidu.com/apiconsole/key) uses BAIDU_MAPS_AK and BAIDU_MAPS_SK with server-side SN signing. Use baidu_geocode for addresses, baidu_search_places with either a city or a BD-09 center, and baidu_place_details for a returned Baidu UID. Use Baidu coordinates directly, without mixing in Google or Amap coordinates. See [search fields](https://lbsyun.baidu.com/docs/webapi/placev3/guide/webservice-placeapiV3/interfaceDocumentV2).
-- [Meituan Travel](https://developer.meituan.com/zh/v2/dev/doc) uses MEITUAN_HT_TOKEN for meituan_travel. Provide a city and a concise question. Allow up to 120 seconds. The answer is generated prose and can include app links. Attribute it to Meituan Travel. Direct Dianping review data requires separate permissions.
+- [Meituan Travel](https://developer.meituan.com/zh/v2/dev/token) uses MEITUAN_HT_TOKEN for meituan_travel. Provide a city and a concise question. Allow up to 120 seconds. The answer is generated prose and can include app links. Attribute it to Meituan Travel. Direct Dianping review data requires separate permissions.
 
 - [Amap MCP](https://lbs.amap.com/api/mcp-server/gettingstarted) uses the sensitive AMAP_WEB_SERVICE_KEY. The 15 original maps_* tools mirror the provider names for place search and details, directions, distance, geocoding, reverse geocoding, weather, IP lookup, personal maps, navigation and taxi deep links. Links open the app. No rides are ordered. Coordinates use GCJ-02 longitude,latitude.
 - The same key supports [bus_line_lookup](https://lbs.amap.com/api/webservice/guide/api-advanced/bus-inquiry) for scheduled terminus departures. [future_drive_eta](https://lbs.amap.com/api/webservice/guide/api-advanced/advanced-path) requires enterprise permission. Error 10012 indicates insufficient privileges. For current trips use maps_direction_driving and label the result as current.
