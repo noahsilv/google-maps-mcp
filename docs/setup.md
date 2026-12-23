@@ -12,7 +12,7 @@
 | [Meituan Travel](#meituan-travel) | [Developer token](https://developer.meituan.com/zh/v2/dev/token) | `MEITUAN_HT_TOKEN` |
 | [Baidu Maps](#baidu-maps) | [Application Management](https://lbsyun.baidu.com/apiconsole/key) | `BAIDU_MAPS_AK` and `BAIDU_MAPS_SK` |
 | [Meituan Union](#meituan-union) | [Dining assistant login](https://github.com/Meituan-Union/meituan-coupon-order-assistant) | `MEITUAN_DINING_TOKEN` |
-| [SocialDataX](#socialdatax) | [Account and API keys](https://socialdatax.com/) | `SOCIALDATAX_API_KEY` |
+| [SocialDataX](#socialdatax) | [Account and API keys](https://socialdatax.com/developers) | `SOCIALDATAX_API_KEY` |
 | [Ctrip Wendao](#ctrip-wendao) | [Personal token](https://www.ctrip.com/wendao/openclaw) | `CTRIP_WENDAO_API_TOKEN` |
 | [12306](#12306) | Public train data | None |
 
@@ -45,7 +45,7 @@ Each row covers the complete example. Set up only the parts you want to run. For
 
 ## 12306
 
-**No API key or railway login.** The rail tools use public China Railway data. Allow outbound HTTPS to `www.12306.cn`, `kyfw.12306.cn` and `search.12306.cn`.
+**No API key or railway login.** Your private Horizon server still requires OAuth sign-in. The rail tools use public China Railway data. Allow outbound HTTPS to `www.12306.cn`, `kyfw.12306.cn` and `search.12306.cn`.
 
 **Test** — Get the date with `rail12306_date`, then run `rail12306_tickets` with tomorrow’s date in China, `origin="VNP"`, `destination="AOH"` and `limit=2`. Look for train numbers, times and seats. Use a current travel date instead of the recorded example’s date.
 
@@ -56,7 +56,7 @@ Each row covers the complete example. Set up only the parts you want to run. For
 1. Sign in to [Amap Developer](https://console.amap.com/dev/key/app). Register as a developer and complete any identity checks shown.
 2. Go to **应用管理 → 我的应用 → 创建新应用**. Give the application a name, for example Travel MCP.
 3. Under that application, click **添加 Key**. Choose **Web 服务** under **服务平台**. The similarly named **Web 端 (JS API)** is for browser apps.
-4. Copy the Web Service **Key** into the sensitive variable above. See [Amap’s MCP key guide](https://lbs.amap.com/api/mcp-server/create-project-and-key).
+4. Copy the Web Service **Key** into the sensitive variable above. See [Amap’s Web Service setup](https://lbs.amap.com/api/webservice/create-project-and-key) and [Amap’s MCP key guide](https://lbs.amap.com/api/mcp-server/create-project-and-key).
 
 **Test** — Run `maps_weather` with `city="北京"`. For Gulou, search `maps_text_search` for `keywords="元古酒馆 南锣鼓巷"` with `city="北京"`, then pass the matching ID to `maps_search_detail`.
 
@@ -79,7 +79,7 @@ The optional restaurant ranking reader has [separate access requirements](../REA
 1. Sign in to [Baidu Maps Application Management](https://lbsyun.baidu.com/apiconsole/key). Complete developer verification if prompted.
 2. Choose **创建应用** and set **应用类型** to **服务端**. Enable place search (**地点检索**) and Direction Lite (**轻量级路线规划**) for the Dali example.
 3. Choose **SN 校验** for request verification. Save the application and open its details.
-4. Copy the access key **AK** and its matching signing secret **SK** into their two separate variables. The server calculates the signature for each request.
+4. Copy the access key **AK** and its matching signing secret **SK** into their two separate variables. The server calculates the signature for each request. See [Baidu’s AK and SK guide](https://lbsyun.baidu.com/faq/details?id=2298&title=2639).
 
 **Test** — Run `baidu_search_places` with `city="大理市"` and `query="感通一家人 洪武路"`. Repeat for `大理古城南门`. For `baidu_directions`, use the two Baidu results as latitude and longitude in walking mode. Use Baidu’s BD-09 coordinates throughout.
 
@@ -87,7 +87,7 @@ The [local Baidu link example](../README.md#demo) uses `baidu_uri` and needs nei
 
 ## Meituan Union
 
-**Save** `MEITUAN_DINING_TOKEN` · in-store deals and vouchers
+**Required for deals** — `MEITUAN_DINING_TOKEN` from an eligible Meituan Union session. The steps below describe local sign-in. Availability of a transferable token for Horizon is unverified.
 
 1. Open the [official Meituan Union assistant](https://github.com/Meituan-Union/meituan-coupon-order-assistant). Follow its local setup instructions and complete the login step (**导购下单 Step 2**). Stop before coupon or order actions.
 2. The assistant requests an authorization link with `auth-get-code`. Scan its QR code in the Meituan app or open the authorization link on your phone. Approve the dining session. The assistant checks completion with `auth-poll-token`.
@@ -99,7 +99,7 @@ The [local Baidu link example](../README.md#demo) uses `baidu_uri` and needs nei
 
 **Save** `SOCIALDATAX_API_KEY` · RedNote / Xiaohongshu posts and comments
 
-1. Sign in to [SocialDataX](https://socialdatax.com/). Open your account’s **API Key** management area. Create or select a key that has access to Xiaohongshu.
+1. Sign in to [SocialDataX](https://socialdatax.com/developers). Open your account’s **API Key** management area. Create or select a key that has access to Xiaohongshu.
 2. Copy the API key into the variable above. Travel MCP supplies the authorization header. A QR login for a different client does not populate this variable.
 3. Check the [provider’s pricing and access rules](https://socialdatax.com/api-docs/). Search and comment pages consume points separately.
 
