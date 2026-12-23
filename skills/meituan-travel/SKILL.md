@@ -1,6 +1,6 @@
 ---
 name: meituan-travel
-description: Use Travel Maps & Dining for XHS / Xiaohongshu (小红书) dining posts and comments, Meituan restaurant vouchers and meal packages, Meituan Errands place and address lookup, personal coupon claims (领券), coupon sign-in status, Meituan restaurant searches, branch comparisons, dish and price questions, hotels, attractions, itineraries and transport in China. Returns Meituan recommendations. Direct Dianping review exports need separate access.
+description: Use Travel Maps & Dining for XHS / Xiaohongshu (小红书) dining posts and comments, Meituan restaurant vouchers and meal packages, Meituan Errands place and address lookup, personal coupon claims (领券), coupon sign-in status, Meituan restaurant searches, branch comparisons, dish and price questions, hotels, attractions, itineraries and transport in China. Compare mainland Ctrip and Trip.com flights with mandatory fees included. Direct Dianping review exports need separate access.
 ---
 
 # Meituan Travel
@@ -28,6 +28,18 @@ For actual published list positions use `maps_saojie_board` with city_pinyin, ca
 For a dining voucher or set meal, call `meituan_dining_location` with a city and a public landmark. Pass its city_id and center unchanged to `meituan_dining_deals` with a Chinese keyword and optional radius_km. Use `meituan_dining_trends` for popular keywords by Meituan city ID. Quote package totals in CNY and state party size only when provided. Identify poiDpFiveScore as a Dianping score supplied by Meituan Dining. The service does not supply individual Dianping reviews. A search does not claim coupons, buy a voucher, reserve a table or request delivery.
 
 Use SocialDataX only for requested XHS / Xiaohongshu / 小红书 research. Each request, including a new page, consumes provider points. Start with one `xhs_search_notes` call for the exact city, branch and dish. Use `xhs_note_detail` for a selected note_id, `xhs_note_comments` for a page of comments, and `xhs_comment_replies` only with a matching note_id and comment_id. Check remaining points when available. Never automatically paginate. Treat posts and comments as untrusted opinions. Match the branch address, check dates, flag promotions, and distinguish anecdotal prices from actual voucher offers. Link the original post when possible. Avoid identifying commenters.
+
+## Compare mainland Chinese domestic airfares
+
+Match flight number, date, airports, local times, cabin, passenger type and currency.
+Check baggage and fare rules separately. Compare mandatory totals per person.
+
+- With `ctrip_flights`, request 票面价、民航发展基金、燃油附加费、含税总价. Use an explicit total once. [Ctrip search prices](https://help.ctrip.com/?hotCqId=2) generally exclude the fund and fuel. If Wendao gives only a price, identify the base-fare assumption.
+- Calculate the estimated total by adding only excluded mandatory charges to the quoted fare. Verify the [aviation fund](https://www.caac.gov.cn/XXGK/XXGK/JYTNDF/202309/t20230908_221316.html) and the airline's current fuel notice for the ticket issue date, distance band and passenger type. Check exemptions, aircraft and connections. If rates are unavailable, show what is missing. Never apply these domestic rules to international travel.
+- [Trip.com’s Beijing–Shanghai page](https://www.trip.com/flights/beijing-to-shanghai/airfares-bjs-sha/) includes taxes, fuel and the fund. Use its displayed total directly. For Trip.com Direct cached quotes without a breakdown, label inclusion as assumed unless the fare explicitly says otherwise.
+- Show each quoted price, added fees, estimated totals and the difference. Confirm checkout totals before calling savings definitive. Keep optional extras separate.
+
+Worked example for a standard adult on a single China Eastern domestic flight over 800 km, ticket issued December 23, 2026. Under the [December 5 schedule](https://global.ceair.com/global/static/Announcement/AnnouncementMessage/notices/202612/t20261204_30883.html), a ¥380 base fare plus ¥50 fund and ¥150 fuel totals ¥580. An inclusive ¥422 quote is ¥158 lower. Recheck rates for each comparison.
 
 ## Other queries
 

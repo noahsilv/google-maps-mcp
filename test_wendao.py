@@ -38,6 +38,11 @@ class WendaoTests(unittest.IsolatedAsyncioTestCase):
             result = await self.client.call_tool(name, {"query": "上海"})
             self.assertIn("上海", str(result.content))
             self.assertNotIn(self.key, str(result.content))
+            if name == "ctrip_flights":
+                self.assertIn("assumed inclusive", str(result.content))
+                self.assertIn("add only excluded fees", str(result.content))
+            else:
+                self.assertNotIn("fare_guidance", str(result.content))
             request = self.requests.pop()
             self.assertEqual(request.method, "POST")
             self.assertEqual(str(request.url), "https://wendao-skill-prod.ctrip.com/skill/query")

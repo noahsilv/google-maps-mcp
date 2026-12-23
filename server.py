@@ -1290,8 +1290,18 @@ async def ctrip_hotels(query: Text) -> dict:
 async def ctrip_flights(query: Text) -> dict:
     """Search mainland Ctrip (携程问道) for domestic or international flights, including round trips, multi-city, flexible fares, cabin and airline.
     Public criteria only, preferably Chinese with exact dates. No personal data or booking.
+    For mainland domestic flights compare mandatory totals, checking current fuel and fund rates.
     """
-    return await _ctrip("机票", query)
+    result = await _ctrip("机票", query)
+    result["fare_guidance"] = (
+        "For mainland domestic flights, Ctrip search prices usually exclude the aviation "
+        "fund and fuel surcharge. Use an explicit inclusive total once. Otherwise verify "
+        "current carrier rates for the issue date, route and passenger, then add only "
+        "excluded fees. Show the calculation as an estimate. Trip.com web prices include "
+        "mandatory fees. Label cached Trip.com Direct prices as assumed inclusive unless "
+        "itemized. Confirm both totals at checkout."
+    )
+    return result
 
 
 @tool
