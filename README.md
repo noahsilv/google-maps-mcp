@@ -8,10 +8,10 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/travel.png">
-  <img src="docs/travel.gif" width="1000" alt="Four combined searches. Compare Shanghai dumpling deals with reader tips, walk a Gulou bar route, plan dinner in Dali and connect G11 to Shanghai Metro Line 10.">
+  <img src="docs/travel.gif" width="1000" alt="Five combined searches. Compare Shanghai dumpling deals with reader tips, walk a Gulou bar route, plan dinner in Dali, connect G11 to Shanghai Metro Line 10 and find dinner by an Art Deco hotel.">
 </picture>
 
-[![Try 20 example searches](docs/try.svg)](https://noahsilv.github.io/travel-mcp/)
+[![Try 21 example searches](docs/try.svg)](https://noahsilv.github.io/travel-mcp/)
 
 | Try a search | What the tools do together |
 | --- | --- |
@@ -19,8 +19,9 @@
 | [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) | Match three Meituan branches in Amap and compare walking with cycling. |
 | [Dinner in Dali](https://noahsilv.github.io/travel-mcp/#dali) | Pick a Bai restaurant within budget on Meituan and route from the South Gate with Baidu Maps. |
 | [Train to downtown](https://noahsilv.github.io/travel-mcp/#train) | Combine G11’s 12306 arrival with Amap metro times and a transfer buffer. |
+| [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) | Find a historic hotel on Ctrip, pick a Shanghainese restaurant on Meituan and check the walk in Amap. |
 
-Choose **Multi-platform only** to see all 13 combined searches. The playground runs on recorded results without a login or API key. [See which tools are covered](docs/coverage.md).
+Choose **Multi-platform only** to see all 14 combined searches. The playground runs on recorded results without a login or API key. [See which tools are covered](docs/coverage.md).
 
 [Browse all services](#services-at-a-glance) · [Get keys for the examples](docs/setup.md) · [Host on Horizon](docs/setup.md#horizon) · [Agent instructions](AGENTS.md)
 
@@ -92,7 +93,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 **[Get the credentials for your example and set up Horizon →](docs/setup.md)**
 
-The [public playground](https://noahsilv.github.io/travel-mcp/) replays saved results in your browser. To run live searches, host your own server. Choose a workflow below and configure only the providers it uses. None of the 20 examples requires a Google API key.
+The [public playground](https://noahsilv.github.io/travel-mcp/) replays saved results in your browser. To run live searches, host your own server. Choose a workflow below and configure only the providers it uses. None of the 21 examples requires a Google API key.
 
 | Live example | What to set up |
 | --- | --- |
@@ -100,6 +101,7 @@ The [public playground](https://noahsilv.github.io/travel-mcp/) replays saved re
 | [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) | [Meituan Travel](docs/setup.md#meituan-travel) finds the bars. [Amap](docs/setup.md#amap) matches the branches and compares routes. |
 | [Dinner in Dali](https://noahsilv.github.io/travel-mcp/#dali) | [Meituan Travel](docs/setup.md#meituan-travel) for prices and [Baidu Maps](docs/setup.md#baidu-maps) for walking directions. |
 | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) | [Meituan Union](docs/setup.md#meituan-union) for deals, [SocialDataX](docs/setup.md#socialdatax) for RedNote comments and [Amap](docs/setup.md#amap) for the walk. |
+| [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) | [Ctrip Wendao](docs/setup.md#ctrip-wendao) + [Meituan Travel](docs/setup.md#meituan-travel) + [Amap](docs/setup.md#amap) |
 | [Flights](https://noahsilv.github.io/travel-mcp/#flight) or [Bund hotels](https://noahsilv.github.io/travel-mcp/#hotel) | [Ctrip Wendao](docs/setup.md#ctrip-wendao) for quotes. Add [Amap](docs/setup.md#amap) for the hotel’s nearest metro exit. |
 
 For Horizon, use `main`, Python 3.12 and `server.py:mcp`. Require OAuth and limit access to the owner. Store credentials as sensitive Production variables. Seeing a tool in your client means it is registered. A successful live call verifies the provider access for that request.

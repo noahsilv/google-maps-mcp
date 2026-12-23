@@ -42,7 +42,7 @@ function library(){
     const index=JSON.stringify(c).toLowerCase();
     if(!terms.every(t=>index.includes(t)||t.endsWith('s')&&index.includes(t.slice(0,-1))))return;
     matches.push(i);
-    const g=Math.floor(i/5);
+    const g=sections.findIndex(ids=>ids.includes(c.id));
     if(last!==g)$('library').append(el('small',groups[g]));
     last=g;
     const b=el('button',c.title);
@@ -110,7 +110,7 @@ function choose(i,animate=true){
   if(delta.left<box.left||delta.right>box.right)nav.scrollLeft+=delta.left-box.left-6;
   $('title').textContent=c.title;
   $('city').textContent=c.city;
-  $('kicker').textContent='Recorded demo   /   '+String(active+1).padStart(2,'0')+' of 20';
+  $('kicker').textContent='Recorded demo   /   '+String(active+1).padStart(2,'0')+' of '+cases.length;
   $('sky').innerHTML=illustrations[c.id];
   $('source').replaceChildren();
   c.source.split(' + ').forEach((name,j)=>{

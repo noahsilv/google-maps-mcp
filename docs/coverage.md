@@ -1,6 +1,6 @@
 # Which Travel MCP tools can I try?
 
-The [interactive playground](https://noahsilv.github.io/travel-mcp/) shows 22 of 111 tools in 20 recorded examples. 13 examples combine platforms. Open **How it works** under a result to see the tools in order. All filters and calculations run locally.
+The [interactive playground](https://noahsilv.github.io/travel-mcp/) shows 22 of 111 tools in 21 recorded examples. 14 examples combine platforms. Open **How it works** under a result to see the tools in order. All filters and calculations run locally.
 
 ## Tools in the playground
 
@@ -11,17 +11,17 @@ The [interactive playground](https://noahsilv.github.io/travel-mcp/) shows 22 of
 | `ctrip_activities` | [Yangshuo with kids](https://noahsilv.github.io/travel-mcp/#family) |
 | `ctrip_attractions` | [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) |
 | `ctrip_flights` | [Which airport?](https://noahsilv.github.io/travel-mcp/#flight) |
-| `ctrip_hotels` | [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) · [Two nights on the Bund](https://noahsilv.github.io/travel-mcp/#hotel) |
+| `ctrip_hotels` | [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) · [Two nights on the Bund](https://noahsilv.github.io/travel-mcp/#hotel) · [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) |
 | `maps_direction_bicycling` | [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) |
 | `maps_direction_transit_integrated` | [Beat the 3 pm cutoff](https://noahsilv.github.io/travel-mcp/#train) |
-| `maps_direction_walking` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) · [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) |
-| `maps_search_detail` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) · [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) · [Beat the 3 pm cutoff](https://noahsilv.github.io/travel-mcp/#train) |
-| `maps_text_search` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) · [Halal in Xi’an](https://noahsilv.github.io/travel-mcp/#halal) · [Vegetarian Chengdu](https://noahsilv.github.io/travel-mcp/#veg) · [Read past the hype](https://noahsilv.github.io/travel-mcp/#reviews) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) · [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) · [Surf in Sanya](https://noahsilv.github.io/travel-mcp/#surf) · [Beat the 3 pm cutoff](https://noahsilv.github.io/travel-mcp/#train) · [Two nights on the Bund](https://noahsilv.github.io/travel-mcp/#hotel) · [Store a suitcase](https://noahsilv.github.io/travel-mcp/#bags) · [Accessible restrooms](https://noahsilv.github.io/travel-mcp/#access) · [Charge an EV](https://noahsilv.github.io/travel-mcp/#ev) · [A nursing break](https://noahsilv.github.io/travel-mcp/#baby) |
+| `maps_direction_walking` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) · [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) · [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) |
+| `maps_search_detail` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) · [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) · [Beat the 3 pm cutoff](https://noahsilv.github.io/travel-mcp/#train) · [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) |
+| `maps_text_search` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) · [Halal in Xi’an](https://noahsilv.github.io/travel-mcp/#halal) · [Vegetarian Chengdu](https://noahsilv.github.io/travel-mcp/#veg) · [Read past the hype](https://noahsilv.github.io/travel-mcp/#reviews) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) · [Free Bund sights](https://noahsilv.github.io/travel-mcp/#bund) · [Surf in Sanya](https://noahsilv.github.io/travel-mcp/#surf) · [Beat the 3 pm cutoff](https://noahsilv.github.io/travel-mcp/#train) · [Two nights on the Bund](https://noahsilv.github.io/travel-mcp/#hotel) · [Store a suitcase](https://noahsilv.github.io/travel-mcp/#bags) · [Accessible restrooms](https://noahsilv.github.io/travel-mcp/#access) · [Charge an EV](https://noahsilv.github.io/travel-mcp/#ev) · [A nursing break](https://noahsilv.github.io/travel-mcp/#baby) · [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) |
 | `maps_weather` | [Cycling Lake Erhai](https://noahsilv.github.io/travel-mcp/#erhai) · [Yangshuo with kids](https://noahsilv.github.io/travel-mcp/#family) · [Pack for two climates](https://noahsilv.github.io/travel-mcp/#weather) |
 | `meituan_attractions` | [Cycling Lake Erhai](https://noahsilv.github.io/travel-mcp/#erhai) · [Surf in Sanya](https://noahsilv.github.io/travel-mcp/#surf) |
 | `meituan_dining_deals` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) |
 | `meituan_dining_location` | [Shanghai dumplings](https://noahsilv.github.io/travel-mcp/#buns) |
-| `meituan_restaurants` | [Bai food in Dali](https://noahsilv.github.io/travel-mcp/#dali) · [Vegetarian Chengdu](https://noahsilv.github.io/travel-mcp/#veg) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) |
+| `meituan_restaurants` | [Bai food in Dali](https://noahsilv.github.io/travel-mcp/#dali) · [Vegetarian Chengdu](https://noahsilv.github.io/travel-mcp/#veg) · [Gulou bar crawl](https://noahsilv.github.io/travel-mcp/#gulou) · [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) |
 | `rail12306_stops` | [Beat the 3 pm cutoff](https://noahsilv.github.io/travel-mcp/#train) |
 | `rail12306_tickets` | [Beat the 3 pm cutoff](https://noahsilv.github.io/travel-mcp/#train) · [Worth the upgrade?](https://noahsilv.github.io/travel-mcp/#upgrade) |
 | `rail12306_transfers` | [A two-minute transfer?](https://noahsilv.github.io/travel-mcp/#split) |

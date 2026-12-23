@@ -13,6 +13,8 @@ const stars=path('M69 32l3 9 9 3-9 3-3 9-3-9-9-3 9-3ZM274 82l2 6 6 2-6 2-2 6-2-6
 const train=path('M28 98H202Q232 98 285 138L289 144H28Z',cream)+line('M30 136H265',sea,5)+path('M214 106H229L255 125H220Z')+Array.from({length:9},(_,i)=>box(35+i*19,108,14,11,3)).join('');
 const bowl=path('M81 87H238Q226 151 161 150Q99 149 81 87',cream)+line('M92 103H227M113 127H207',coral,5);
 const fig={
+stay:box(46,78,121,78,2,sand)+box(68,48,77,105,1,cream)+box(88,31,37,122,2,sand)+line('M106 31V12',cream,3)+[58,77,97,115,134,151].map((x,i)=>[0,1,2].map(j=>box(x,(i===0||i===5?89:i===1||i===4?58:42)+j*19,7,12,1,ink)).join('')).join('')+box(85,111,43,44,2,ink)+box(95,122,23,32,1,mint)+box(77,105,59,8,2,coral)+circle(229,84,8,sand)+path('M177 134A52 48 0 0 1 281 134Z',cream)+line('M193 122Q198 104 216 101',sand,5)+box(166,136,126,8,4,mint)+box(209,144,40,9,2,sea),
+
 buns:steam+bun(159,81)+bun(119,102)+bun(201,102)+box(72,110,176,37,8,sand)+line('M76 120H245M76 136H245',ink,3)+line('M195 78L275 28M199 87L286 50',cream,5),
 dali:mountain+house+line('M61 144L63 101M264 147V96',ink,6)+circle(62,100,19,mint)+circle(264,96,22,mint),
 halal:circle(144,59,39,cream)+circle(157,46,34,sky)+bowl+line('M159 84q-4-24 19-29l74-19M171 85q0-20 20-23l65-17',sand,4),

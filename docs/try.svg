@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="294" height="52" viewBox="0 0 294 52" role="img" aria-label="Try 20 example searches">
+<svg xmlns="http://www.w3.org/2000/svg" width="294" height="52" viewBox="0 0 294 52" role="img" aria-label="Try 21 example searches">
 <rect width="294" height="52" rx="12" fill="#103343"/>
 <circle cx="28" cy="26" r="14" fill="#82e9c0"/>
 <path d="M25 19.5 35 26 25 32.5Z" fill="#103343"/>
-<text x="54" y="32" fill="white" font-family="Arial, sans-serif" font-size="17" font-weight="bold">Try 20 example searches</text>
+<text x="54" y="32" fill="white" font-family="Arial, sans-serif" font-size="17" font-weight="bold">Try 21 example searches</text>
 <path d="M260 32 272 20m-11 0h11v11" fill="none" stroke="#82e9c0" stroke-width="2.2"/>
 </svg>

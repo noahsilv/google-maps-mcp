@@ -2,7 +2,7 @@
 
 [Back to the example setup guide](setup.md)
 
-The 20 recorded searches use other providers. Use this reference only if you plan to run Google tools, for example a route outside mainland China.
+The 21 recorded searches use other providers. Use this reference only if you plan to run Google tools, for example a route outside mainland China.
 
 ## Get a key
 

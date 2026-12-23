@@ -2,7 +2,7 @@
 
 **Just exploring?** [Open the recorded playground](https://noahsilv.github.io/travel-mcp/). It runs locally in your browser. No login, API keys or installation required.
 
-**Want live results?** Pick an example below. Follow the provider links in its row, then [save the credentials in Horizon](#horizon). Start with **12306** for rail only, **Amap** for places and weather, or **Amap + Meituan Travel** for the Gulou bar crawl. You can skip Google Cloud for all 20 examples.
+**Want live results?** Pick an example below. Follow the provider links in its row, then [save the credentials in Horizon](#horizon). Start with **12306** for rail only, **Amap** for places and weather, or **Amap + Meituan Travel** for the Gulou bar crawl. You can skip Google Cloud for all 21 examples.
 
 ## Get a credential
 
@@ -36,6 +36,7 @@ Each row covers the complete example. Set up only the parts you want to run. For
 | [Worth the upgrade?](https://noahsilv.github.io/travel-mcp/#upgrade) | [12306](#12306) |
 | [A two-minute transfer?](https://noahsilv.github.io/travel-mcp/#split) | [12306](#12306) |
 | [Which airport?](https://noahsilv.github.io/travel-mcp/#flight) | [Ctrip Wendao](#ctrip-wendao) |
+| [Art Deco hotel + dinner](https://noahsilv.github.io/travel-mcp/#stay) | [Ctrip Wendao](#ctrip-wendao) + [Meituan Travel](#meituan-travel) + [Amap](#amap) |
 | [Two nights on the Bund](https://noahsilv.github.io/travel-mcp/#hotel) | [Ctrip Wendao](#ctrip-wendao) + [Amap](#amap) |
 | [Store a suitcase](https://noahsilv.github.io/travel-mcp/#bags) | [Amap](#amap) + [Baidu Maps](#baidu-maps) |
 | [Accessible restrooms](https://noahsilv.github.io/travel-mcp/#access) | [Amap](#amap) |

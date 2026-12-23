@@ -1,5 +1,5 @@
 // Curated translations of public results. Each view selects rows or calculates a comparison locally.
-const groups = ['Eat like a local','Days & nights out','Getting there','On the ground'];
+const groups = ['Eat like a local','Hotels & dinner','Days & nights out','Getting there','On the ground'];
 const cases = [];
 function add(id,title,city,question,source,tools,rows,views,keywords=''){
   cases.push({id,title,city,question,source,tools:tools.split(' '),rows:rows.split(';').map(r=>r.split('|')),views,keywords});
@@ -130,3 +130,24 @@ combine('bags','Amap + Baidu Maps','baidu_search_places','Station clues',
 'Which side and floor should I look for to store a bag at Guangzhou South?',
 'Amap · Small luggage|Station side|West Plaza;Baidu · Small luggage|Station level|F1;Sign to look for|小件行李寄存处|Left luggage',
 'Amap points to the West Plaza. Baidu lists a first-floor luggage counter on Nanzhan North Road.');
+
+add('stay','Art Deco hotel + dinner','The Bund · Shanghai','Find an Art Deco hotel under ¥600 a night and a local dinner we can walk to.','Ctrip + Meituan + Amap','ctrip_hotels meituan_restaurants maps_text_search maps_search_detail maps_direction_walking',
+'Metropolo · The Bund|98 East Nanjing Road|¥539/night;Zhengding · 本帮菜|Shanghainese food · ¥72 each|≈ ¥144 for two;Walk from the hotel|137 m to 324 Middle Sichuan Road|2 min;Metropolo|Art Deco · former bank|¥539/night;Jewel · 沙美大楼|1918 bank building|¥503/night;Ji Hotel · Ningbo Rd|Historic building · modern rooms|¥468/night;One room for two|10–12 Jan 2027 · 2 × ¥539|¥1,078;One dinner for two|上海正顶菜馆 · 2 × ¥72|≈ ¥144',
+[['Stay + dinner','012','Stay at the Metropolo in a converted 1920s bank. Walk two minutes to Zhengding for Shanghainese cooking.'],['Hotel styles','345','All three fit the nightly budget. The Metropolo is the Art Deco pick, with East Nanjing Road metro exit 7 about 400 m away.'],['Trip cost','67','Allow about ¥1,222 for two nights and one dinner for two.']],
+'hotels dinner near hotel heritage historic architecture nearby restaurants shanghai 上海 外滩 锦江都城');
+cases.at(-1).notes={
+  ctrip_hotels:'Compare historic hotels near the Bund for two adults on 10–12 January 2027.',
+  meituan_restaurants:'Find Shanghainese restaurants and their average spend per person.',
+  maps_search_detail:'Match the hotel at 南京东路98号 and the restaurant at 四川中路324号.',
+  maps_direction_walking:'Route between those two map pins. Amap returned 137 m in 110 seconds.'
+};
+
+const sections=[
+  ['buns','dali','halal','veg','reviews'],
+  ['stay','hotel','bund'],
+  ['gulou','erhai','family','surf'],
+  ['train','upgrade','split','flight'],
+  ['bags','access','ev','baby','weather']
+];
+const order=sections.flat();
+cases.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
