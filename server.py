@@ -1177,6 +1177,54 @@ async def meituan_compare_restaurants(
     )
 
 
+def _wendao_answer(payload: bytes, token: str) -> str:
+    """Extract generated text only. Error messages describe shape, never content."""
+    def clean(value):
+        return value.strip().lstrip("\ufeff\u200b\u200c\u200d\u2060").strip()
+
+    answer = clean(payload.decode("utf-8-sig"))
+    # The upstream media type can disagree with the body. Markdown links
+    # start with '[', and Markdown can start with inline tags or autolinks.
+    if answer.startswith(("{", '"', "[{", '["')):
+        data = json.loads(answer)
+        for _ in range(4):
+            if data is None or isinstance(data, str):
+                break
+            require(isinstance(data, dict), "Ctrip returned unsupported JSON.")
+            code = str(data.get("code", 0)).lower()
+            require(code not in ("401", "403"), "Ctrip authorization failed.")
+            require(code != "429", "Ctrip rate limited. Try again later.")
+            require(
+                data.get("success") is not False and not data.get("error")
+                and code in ("0", "0000", "200", "success", "ok"),
+                "Ctrip returned an error envelope.",
+            )
+            data = next(
+                (data[k] for k in ("result", "answer", "content", "text", "data")
+                 if data.get(k)), None
+            )
+        require(isinstance(data, str), "Ctrip JSON lacks supported answer text.")
+        answer = clean(data)
+
+    # Discard model reasoning blocks and reject incomplete ones.
+    answer = re.sub(r"(?is)<think>.*?</think>", "", answer).strip()
+    require(answer, "Ctrip returned an empty answer.")
+    require(
+        not re.search(r"(?i)<(?:!doctype|/?(?:html|head|body|script|iframe|think)\b)", answer),
+        "Ctrip returned a web page or invalid markup.",
+    )
+    require(
+        token not in answer and quote(token, safe="") not in answer
+        and quote_plus(token) not in answer and token not in unescape(answer),
+        "Ctrip response withheld.",
+    )
+    require(
+        not re.search(r"(?i)(?:token\s*(?:无效|过期|错误|已失效)|invalid token|unauthorized)", answer),
+        "Ctrip authorization failed.",
+    )
+    return answer
+
+
 async def _wendao(query: str) -> str:
     token = _personal_secret("CTRIP_WENDAO_API_TOKEN")
     try:
@@ -1201,23 +1249,7 @@ async def _wendao(query: str) -> str:
             async for chunk in response.aiter_bytes():
                 require(len(payload) + len(chunk) <= LIMIT, "Ctrip response too large.")
                 payload.extend(chunk)
-        answer = payload.decode("utf-8-sig").strip()
-        invalid = "Unexpected Ctrip response."
-        if answer.startswith(("{", '"')) or "application/json" in response.headers.get("content-type", ""):
-            data = json.loads(answer)
-            if isinstance(data, dict):
-                require(data.get("success") is not False and not data.get("error")
-                        and str(data.get("code", 0)) in ("0", "200"), invalid)
-                data = data.get("data", data)
-                if isinstance(data, dict):
-                    data = data.get("answer") or data.get("content") or data.get("result")
-            require(isinstance(data, str), invalid)
-            answer = data.strip()
-        require(answer and not answer.startswith("<") and token not in answer
-                and quote(token, safe="") not in answer, invalid)
-        require(not re.search(r"(?i)(?:token\s*(?:无效|过期|错误|已失效)|invalid token|unauthorized)", answer),
-                "Ctrip authorization failed.")
-        return answer
+        return _wendao_answer(payload, token)
     except ToolError:
         raise
     except (httpx.TimeoutException, TimeoutError):

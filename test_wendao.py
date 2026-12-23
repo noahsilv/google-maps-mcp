@@ -71,3 +71,39 @@ class WendaoTests(unittest.IsolatedAsyncioTestCase):
         result = await self.client.call_tool("ctrip_events", {"query": "上海"}, raise_on_error=False)
         self.assertTrue(result.is_error)
         self.assertFalse(self.requests)
+
+    async def test_markdown_and_nested_results(self):
+        for body in (
+            "\ufeff\u200b🚄 **上海**",
+            "<br/>上海",
+            "<https://m.ctrip.com/> 上海",
+            "[上海](https://m.ctrip.com/)",
+            "<think>discard</think>上海",
+            json.dumps({"data": {"result": {"text": "上海"}}, "meta": "discard"}),
+            json.dumps({"result": "上海", "data": {"trace": "discard"}}),
+        ):
+            self.response = httpx.Response(
+                200, text=body, headers={"Content-Type": "application/json"}
+            )
+            result = await self.client.call_tool("ctrip_trains", {"query": "上海"})
+            self.assertIn("上海", str(result.content))
+            self.assertNotIn("discard", str(result.content))
+
+    async def test_sanitized_shape_errors(self):
+        for body, reason in (
+            ("<html>private</html>", "web page"),
+            ("<script>private</script>", "web page"),
+            ("<think>private", "invalid markup"),
+            ('{"message":"private"}', "lacks supported"),
+            ('{"code":403,"result":"private"}', "authorization"),
+            ('{"success":false,"result":"private"}', "error envelope"),
+            (json.dumps({"result": self.key + " private"}), "withheld"),
+            ("\ufeff\u200b", "empty answer"),
+        ):
+            self.response = httpx.Response(200, text=body)
+            result = await self.client.call_tool(
+                "ctrip_trains", {"query": "上海"}, raise_on_error=False
+            )
+            self.assertTrue(result.is_error)
+            self.assertIn(reason, str(result.content))
+            self.assertNotIn("private", str(result.content))
