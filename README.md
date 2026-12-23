@@ -2,6 +2,82 @@
 
 **Travel Maps & Dining** is a FastMCP server with 105 tools for trip planning, route searches, local transport, flights, hotels and restaurant research. The source is public. Host your own instance with owner-only authentication and private provider credentials.
 
+## Demo
+
+> I’m arriving at Shanghai Hongqiao by train at 17:20. Can two of us have dinner near the Bund for ¥250 total and still make a 19:30 walk? Show me the route and check the fine print on the dinner deal.
+
+**[Open the transit route in Baidu Maps](https://api.map.baidu.com/direction?origin=%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99&destination=%E5%A4%96%E6%BB%A9&mode=transit&region=%E4%B8%8A%E6%B5%B7&output=html&src=TravelMapsDining)** · 上海虹桥站 → 外滩
+
+The route link came from a real `baidu_uri` call. Expand the steps below to explore an example answer without an account. Restaurant names, times, offers and prices are fictional. A live search requires your own configured providers.
+
+<details open>
+<summary><strong>1 · How much time is there for dinner?</strong></summary>
+
+| Step | Time | Tool |
+| --- | --- | --- |
+| Leave the station after a 10-minute buffer | 17:30 | Traveler’s plan |
+| Reach the restaurant after 55 minutes in transit | 18:25 | `maps_direction_transit_integrated` |
+| Leave for the Bund with a 5-minute cushion | 19:15 | `maps_direction_walking` |
+| Finish the 10-minute walk | 19:25 | `maps_direction_walking` |
+
+**You have 50 minutes at the restaurant**, including any queue. Check the branch entrance and transit service on the day.
+
+</details>
+
+<details>
+<summary><strong>2 · Which dinner deal actually works?</strong></summary>
+
+| Sample branch | Dinner for two | Restrictions | Wait + meal |
+| --- | ---: | --- | ---: |
+| Riverside Kitchen | ¥168 | Voucher expires at 18:00 | 35 min |
+| Lane Noodles | ¥196 | Dinner included, no reservation required | 40 min |
+| Garden Table | ¥238 | Dinner included | 65 min |
+
+**Choose Lane Noodles.** Finish around 19:05 with ¥54 left and 10 minutes to spare before leaving. If the wait grows by more than 10 minutes, switch to takeaway.
+
+`meituan_compare_restaurants` compares branches. `meituan_dining_deals` finds packages. `meituan_dining_deal_detail` refreshes a specific listing. Confirm the branch, dinner hours and exclusions in the app. Ask the restaurant about any queue.
+
+</details>
+
+<details>
+<summary><strong>3 · What if my train is 30 minutes late?</strong></summary>
+
+With only **20 minutes** for dinner, none of the three options fits. Head straight to the Bund and eat after the walk. For a different day, ask `ctrip_trains` for earlier arrivals and check ticket release on 12306.
+
+</details>
+
+<details>
+<summary><strong>Run the real map tool locally without provider keys</strong></summary>
+
+From a checkout of this repository in a Python 3.12 virtual environment, install the dependencies with `python -m pip install -r requirements.txt`. Save this example as `demo.py` alongside `server.py` and run `python demo.py`.
+
+```python
+import asyncio
+
+from fastmcp import Client
+from server import mcp
+
+
+async def main():
+    async with Client(mcp) as client:
+        print(len(await client.list_tools()), "tools available")
+        result = await client.call_tool("baidu_uri", {
+            "service": "direction",
+            "region": "上海",
+            "origin": "上海虹桥站",
+            "destination": "外滩",
+            "mode": "transit",
+        })
+        print(result.structured_content["url"])
+
+
+asyncio.run(main())
+```
+
+Change the endpoints or use `walking` or `driving` to build another link. The tool builds the URL locally. Only opening the link sends the locations to Baidu.
+
+</details>
+
 ## Services at a glance
 
 | Service | Tools | What you can do |
