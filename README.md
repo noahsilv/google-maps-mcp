@@ -1,6 +1,26 @@
-# Travel Maps & Dining
+# Travel MCP
 
-FastMCP server for privately hosted travel tools. Use Amap, Baidu Maps and Meituan Travel for China and Google Maps elsewhere. This is a client routing preference. The server does not geofence free-text destinations.
+**Travel Maps & Dining** is a FastMCP server with 105 tools for trip planning, route searches, local transport, flights, hotels and restaurant research. The source is public. Host your own instance with owner-only authentication and private provider credentials.
+
+## Services at a glance
+
+| Service | Tools | What you can do |
+| --- | ---: | --- |
+| Google Maps Platform | 28 | Search places and routes, resolve Maps links, geocode addresses, optimize stops, match GPS points to roads and check weather, air quality and pollen. |
+| Amap / Gaode (高德地图) | 19 | Find places and food rankings, look up bus and metro lines, estimate future drive times, plan walking, cycling, driving and transit routes, and open navigation or taxi links. |
+| Baidu Maps (百度地图) | 14 | Search places and districts, convert coordinates, check traffic and weather, compare routes and create a shareable itinerary map with confirmation. |
+| Meituan Travel (美团旅行) | 12 | Find and compare restaurant branches, hotels, attractions, vacation packages, itineraries, city transport, flights, trains and coaches. |
+| Meituan Union dining | 4 | Resolve landmarks, explore dining trends and check current meal deals and package details. |
+| Meituan Errands and coupons | 4 | Check sessions, find pickup or drop-off locations and claim a daily coupon with explicit authorization. No delivery orders. |
+| Mainland Ctrip (携程问道) | 7 | Search hotels, flights, trains, attractions, day trips and events, or combine categories in a travel question. Returns generated recommendations and links. No bookings. |
+| SocialDataX | 16 | Search public posts, comments, replies, creators and trends across Xiaohongshu (小红书), Douyin, Kuaishou, WeChat articles, WeChat Channels, Bilibili, Zhihu and Weibo. Includes four dedicated Xiaohongshu tools, point balance and paid transcription. Coverage varies by platform. |
+| Restaurant research | 1 | Match one branch across Amap and Meituan, optionally adding up to three explicitly selected social sources within an approved points budget. |
+
+For mainland China, start with Amap or Baidu Maps for locations, Meituan for local dining and Ctrip for travel searches. Use Google Maps elsewhere. The client chooses providers. The server does not geofence free-text destinations.
+
+**Separate services.** Trip.com Direct is an optional external comparison source for international searches. This server does not bundle it or provide a direct Dianping review feed.
+
+**Before you deploy.** See [deployment and keys](#deployment), [China travel tools](#china-travel-tools), [dining and Xiaohongshu](#dining-and-xiaohongshu) and [mainland Ctrip](#mainland-ctrip-携程问道). Enable only the providers you need. Check costs and obtain approval for account actions and paid research.
 
 The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex plan routes and prepare batches of pins. With your authorization, Codex can save them through a signed-in browser.
 
@@ -8,7 +28,7 @@ The [Google Maps trip lists skill](skills/google-maps-trip-lists/) helps Codex p
 
 Use only a personal FastMCP Gateway organization restricted to the owner, with authentication required and access limited to the owner. Select this repository, branch `main`, Python 3.12 and entry point `server.py:mcp`. Never expose an anonymous endpoint. OAuth belongs to [Gateway](https://www.prefect.io/fastmcp/hosting), not the Python process. For local runs the script uses stdio only.
 
-All 98 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
+All 105 tools are discoverable without secrets. A missing service key prevents the corresponding requests. Manage keys only in private server-side secrets, restricted to the intended Google API. A key cannot enable an API and by default each service has its own key. Set quotas before use. The shareable Baidu itinerary map requires explicit confirmation and provider permission. No tool changes billing, enables Google services, manages credentials or writes to a Maps account.
 
 | API and server secret | Tools | Cost considerations |
 |---|---|---|
@@ -51,7 +71,7 @@ Configure these sensitive production variables only in the authenticated Gateway
 - [Amap MCP](https://lbs.amap.com/api/mcp-server/gettingstarted) uses the sensitive AMAP_WEB_SERVICE_KEY. The 15 original maps_* tools mirror the provider names for place search and details, directions, distance, geocoding, reverse geocoding, weather, IP lookup, personal maps, navigation and taxi deep links. Links open the app. No rides are ordered. Coordinates use GCJ-02 longitude,latitude.
 - The same key supports [bus_line_lookup](https://lbs.amap.com/api/webservice/guide/api-advanced/bus-inquiry) for scheduled terminus departures. [future_drive_eta](https://lbs.amap.com/api/webservice/guide/api-advanced/advanced-path) requires enterprise permission. Error 10012 indicates insufficient privileges. For current trips use maps_direction_driving and label the result as current.
 
-Each tool contacts only its named provider. Keep prices, ratings and IDs separate across providers. Use only with appropriate account permissions and licenses.
+Provider-specific tools contact their named provider. The `restaurant_research` tool combines sources as described below. Keep prices, ratings and IDs separate across providers. Use only with appropriate account permissions and licenses.
 
 ## Amap discovery
 
